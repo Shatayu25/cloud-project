@@ -1,0 +1,14 @@
+{
+  "name": "cloud_project_server",
+  "version": "1.0.0",
+  "main": "app.js",
+  "scripts": {
+    "dev": "node --watch app.js"
+  },
+  "author": "Shatayu Deshpande",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "express": "^4.22.3"
+  }
+}
