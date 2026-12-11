@@ -1,10 +1,12 @@
-import { open, readdir, readFile } from "node:fs/promises";
-import http from "node:http";
 import mime from "mime-types";
+import { open, readdir } from "node:fs/promises";
+import http from "node:http";
 
 const port = 5000;
 
 const server = http.createServer(async (req, res) => {
+  // to solve the cors error
+  res.setHeader("Access-Control-Allow-Origin", "*");
   // to remove the error coming from behind the scenes request to /.well-known/...
   if (req.url === "/favicon.ico" || req.url.startsWith("/.well-known/")) {
     return res.end("No favicon");
@@ -46,14 +48,16 @@ const server = http.createServer(async (req, res) => {
 });
 
 async function serveDirectory(req, res) {
-  const [url, queryString] = req.url.split("?");
+  const [url] = req.url.split("?");
   const itemsList = await readdir(`./storage${url}`);
-  let dynamicHTML = "";
-  itemsList.forEach((item) => {
-    dynamicHTML += `${item} <a href=".${req.url === "/" ? "" : req.url}/${item}?action=open">Open</a> <a href=".${req.url === "/" ? "" : req.url}/${item}?action=download">Download</a></br>`;
-  });
-  const htmlBoilerPlate = await readFile("./index.html", "utf-8");
-  res.end(htmlBoilerPlate.replace("${dynamic HTML}", dynamicHTML));
+  res.setHeader("Content-Type", "application/json");
+  res.end(JSON.stringify(itemsList));
+  // let dynamicHTML = "";
+  // itemsList.forEach((item) => {
+  //   dynamicHTML += `${item} <a href=".${req.url === "/" ? "" : req.url}/${item}?action=open">Open</a> <a href=".${req.url === "/" ? "" : req.url}/${item}?action=download">Download</a></br>`;
+  // });
+  // const htmlBoilerPlate = await readFile("./index.html", "utf-8");
+  // res.end(htmlBoilerPlate.replace("${dynamic HTML}", dynamicHTML));
 }
 
 server.listen(port, "0.0.0.0", () => {
