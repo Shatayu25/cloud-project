@@ -1,4 +1,5 @@
 import mime from "mime-types";
+import { createWriteStream } from "node:fs";
 import { open, readdir } from "node:fs/promises";
 import http from "node:http";
 
@@ -7,43 +8,59 @@ const port = 5000;
 const server = http.createServer(async (req, res) => {
   // to solve the cors error
   res.setHeader("Access-Control-Allow-Origin", "*");
+  // to solve the error coming from setting headers on the client side
+  res.setHeader("Access-Control-Allow-Headers", "*");
   // to remove the error coming from behind the scenes request to /.well-known/...
   if (req.url === "/favicon.ico" || req.url.startsWith("/.well-known/")) {
     return res.end("No favicon");
   }
-  if (req.url === "/") {
-    serveDirectory(req, res);
-  } else {
-    try {
-      // to get the action params from the req.url
-      const [url, queryString] = req.url.split("?");
-      const queryParam = {};
-      queryString.split("&").forEach((pair) => {
-        const [key, value] = pair.split("=");
-        queryParam[key] = value;
-      });
-      // decodeURIComponent is used to solve the issue when a file with special characters or space is tried to open
-      const fileHandle = await open(`./storage${decodeURIComponent(url)}`);
-      const stats = await fileHandle.stat();
-      if (stats.isDirectory()) {
-        serveDirectory(req, res);
-      } else {
-        const readStream = fileHandle.createReadStream();
-        // url.slice() is done to remove /; as url starts with /
-        res.setHeader("Content-Type", mime.contentType(url.slice(1)));
-        res.setHeader("Content-Length", stats.size);
-        if (queryParam.action === "download") {
-          res.setHeader(
-            "Content-Disposition",
-            `attachment; filename: "${url.slice(1)}"`,
-          );
+
+  if (req.method === "GET") {
+    if (req.url === "/") {
+      serveDirectory(req, res);
+    } else {
+      try {
+        // to get the action params from the req.url
+        const [url, queryString] = req.url.split("?");
+        const queryParam = {};
+        queryString.split("&").forEach((pair) => {
+          const [key, value] = pair.split("=");
+          queryParam[key] = value;
+        });
+        // decodeURIComponent is used to solve the issue when a file with special characters or space is tried to open
+        const fileHandle = await open(`./storage${decodeURIComponent(url)}`);
+        const stats = await fileHandle.stat();
+        if (stats.isDirectory()) {
+          await fileHandle.close();
+          serveDirectory(req, res);
+        } else {
+          const readStream = fileHandle.createReadStream();
+          // url.slice() is done to remove /; as url starts with /
+          res.setHeader("Content-Type", mime.contentType(url.slice(1)));
+          res.setHeader("Content-Length", stats.size);
+          if (queryParam.action === "download") {
+            res.setHeader(
+              "Content-Disposition",
+              `attachment; filename: "${url.slice(1)}"`,
+            );
+          }
+          readStream.pipe(res);
         }
-        readStream.pipe(res);
+      } catch (err) {
+        console.log(err.message);
+        res.end("Not found!");
       }
-    } catch (err) {
-      console.log(err.message);
-      res.end("Not found!");
     }
+    // to handle the options sent during pre-flight request
+  } else if (req.method === "OPTIONS") {
+    res.end("OK");
+  } else if (req.method === "POST") {
+    const writeStream = createWriteStream(`./storage/${req.headers.filename}`);
+    // "finish" event ensures all buffered chunks have been flushed out to the underlying system before the response is sent back to the client.
+    writeStream.on("finish", () => {
+      res.end("File Uploaded on the server");
+    });
+    req.pipe(writeStream);
   }
 });
 
