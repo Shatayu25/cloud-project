@@ -1,6 +1,6 @@
 import mime from "mime-types";
 import { createWriteStream } from "node:fs";
-import { open, readdir } from "node:fs/promises";
+import { open, readdir, rm } from "node:fs/promises";
 import http from "node:http";
 
 const port = 5000;
@@ -10,6 +10,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   // to solve the error coming from setting headers on the client side
   res.setHeader("Access-Control-Allow-Headers", "*");
+  res.setHeader("Access-Control-Allow-Methods", "DELETE");
   // to remove the error coming from behind the scenes request to /.well-known/...
   if (req.url === "/favicon.ico" || req.url.startsWith("/.well-known/")) {
     return res.end("No favicon");
@@ -61,6 +62,18 @@ const server = http.createServer(async (req, res) => {
       res.end("File Uploaded on the server");
     });
     req.pipe(writeStream);
+  } else if (req.method === "DELETE") {
+    try {
+      const [url] = req.url.split("?");
+      // rm method is used here to remove the file
+      await rm(`./storage${decodeURIComponent(url)}`);
+      res.statusCode = 204;
+      res.end("File deleted successfully!");
+    } catch (err) {
+      console.log(err.message);
+      res.statusCode = 404;
+      res.end("File not found!");
+    }
   }
 });
 
