@@ -6,6 +6,8 @@ import { BASE_URL } from "./constants.js";
 function App() {
   const [directoriesList, setDirectoriesList] = useState([]);
   const [progress, setProgress] = useState(0);
+  // to make the input a controlled input, below state is used
+  const [newFilename, setNewFilename] = useState("");
 
   async function getList() {
     const response = await fetch(BASE_URL);
@@ -41,6 +43,27 @@ function App() {
     xhr.send(file);
   }
 
+  // to rename the file
+  async function handleRename(oldFilename) {
+    setNewFilename(oldFilename);
+  }
+
+  // to save the file after renaming it
+  async function handleSave(oldFilename) {
+    try {
+      const res = await fetch(BASE_URL, {
+        method: "PATCH",
+        body: JSON.stringify({ oldFilename, newFilename }),
+      });
+      if (res.ok) {
+        setNewFilename("");
+        getList();
+      }
+    } catch (err) {
+      console.log(err.message);
+    }
+  }
+
   // to delete the file
   async function handleDelete(item) {
     try {
@@ -67,17 +90,29 @@ function App() {
         <p>Progress: {progress}%</p>
       </div>
       <div className="flex items-center gap-2 my-1">
-        <input type="text" className="bg-gray-200 p-1 cursor-pointer" />
-        <button className="bg-amber-300 p-1 rounded-xl text-sm cursor-pointer">
-          Save
-        </button>
+        <input
+          type="text"
+          className="bg-gray-200 p-1"
+          // to make the input field a controlled component
+          value={newFilename}
+          onChange={(e) => setNewFilename(e.target.value)}
+        />
       </div>
       <ul>
         {directoriesList.map((item) => (
           <li key={item}>
             {item} <a href={`${BASE_URL}/${item}?action=open`}>Open</a>{" "}
             <a href={`${BASE_URL}/${item}?action=download`}>Download</a>{" "}
-            <a href={`${BASE_URL}/${item}?action=rename`}>Rename</a>{" "}
+            {/* here the item passed as an argument inside the handleRename function is the old name of the file */}
+            <button
+              className="cursor-pointer"
+              onClick={() => handleRename(item)}
+            >
+              Rename
+            </button>{" "}
+            <button className="cursor-pointer" onClick={() => handleSave(item)}>
+              Save
+            </button>{" "}
             <button
               className="cursor-pointer"
               onClick={() => handleDelete(item)}

@@ -1,6 +1,6 @@
 import mime from "mime-types";
 import { createWriteStream } from "node:fs";
-import { open, readdir, rm } from "node:fs/promises";
+import { open, readdir, rename, rm } from "node:fs/promises";
 import http from "node:http";
 
 const port = 5000;
@@ -10,7 +10,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   // to solve the error coming from setting headers on the client side
   res.setHeader("Access-Control-Allow-Headers", "*");
-  res.setHeader("Access-Control-Allow-Methods", "DELETE");
+  res.setHeader("Access-Control-Allow-Methods", "*");
   // to remove the error coming from behind the scenes request to /.well-known/...
   if (req.url === "/favicon.ico" || req.url.startsWith("/.well-known/")) {
     return res.end("No favicon");
@@ -74,6 +74,15 @@ const server = http.createServer(async (req, res) => {
       res.statusCode = 404;
       res.end("File not found!");
     }
+  } else if (req.method === "PATCH") {
+    req.on("data", async (chunk) => {
+      const data = JSON.parse(chunk.toString());
+      await rename(
+        `./storage/${data.oldFilename}`,
+        `./storage/${data.newFilename}`,
+      );
+      res.end("File renamed");
+    });
   }
 });
 
