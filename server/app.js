@@ -1,6 +1,7 @@
 import express from "express";
 import { createWriteStream } from "node:fs";
-import { readdir, rename, rm } from "node:fs/promises";
+import { readdir, rename, rm, stat } from "node:fs/promises";
+import cors from "cors";
 
 // app is a function of express
 const app = express();
@@ -9,15 +10,18 @@ const port = 5000;
 // express.json() middleware does the parsing thing on the server side of the json data coming from client side
 app.use(express.json());
 
-// to solve cors error
-app.use((req, res, next) => {
-  res.set({
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "*",
-    "Access-Control-Allow-Headers": "*",
-  });
-  next();
-});
+// middleware to solve the cors issue
+app.use(cors());
+
+// // to solve cors error
+// app.use((req, res, next) => {
+//   res.set({
+//     "Access-Control-Allow-Origin": "*",
+//     "Access-Control-Allow-Methods": "*",
+//     "Access-Control-Allow-Headers": "*",
+//   });
+//   next();
+// });
 
 // // to serve static files
 // app.use((req, res, next) => {
@@ -31,8 +35,36 @@ app.use((req, res, next) => {
 //   express.static("storage")(req, res, next);
 // });
 
+//*****READ operation*****//
+// to serve directory
+// ? is for optional routing; when dirname will not exists; it ll still run for /directory
+app.get("/directory/:dirname?", async (req, res) => {
+  const { dirname } = req.params;
+  // in the case when on root page the dirname will not exist
+  const fullDirPath = `./storage/${dirname ? dirname : ""}`;
+  const filesList = await readdir(fullDirPath);
+  // to check whether a item in the storage folder is a file or directory
+  const resData = [];
+  for (const item of filesList) {
+    const stats = await stat(`${fullDirPath}/${item}`);
+    resData.push({ name: item, isDirectory: stats.isDirectory() });
+  }
+  res.json(resData);
+});
+
+// to serve file
+app.get("/files/:filename", (req, res) => {
+  const { filename } = req.params;
+  // to enable the download feature
+  if (req.query.action === "download") {
+    res.set("Content-Disposition", "attachment");
+  }
+  // res.sendFile() requires an absolute path; import.meta.dirname gives the absolute path of this file's directory
+  res.sendFile(`${import.meta.dirname}/storage/${filename}`);
+});
+
 //*****CREATE operation*****//
-app.post("/:filename", (req, res) => {
+app.post("/files/:filename", (req, res) => {
   const { filename } = req.params;
   try {
     const writeStream = createWriteStream(`./storage/${filename}`);
@@ -45,33 +77,20 @@ app.post("/:filename", (req, res) => {
   }
 });
 
-//*****READ operation*****//
-// to serve directory
-app.get("/", async (req, res) => {
-  const filesList = await readdir("./storage");
-  res.json(filesList);
-});
-
-// to serve file
-app.get("/:filename", (req, res) => {
-  const { filename } = req.params;
-  // to enable the download feature
-  if (req.query.action === "download") {
-    res.set("Content-Disposition", "attachment");
-  }
-  // res.sendFile() requires an absolute path; import.meta.dirname gives the absolute path of this file's directory
-  res.sendFile(`${import.meta.dirname}/storage/${filename}`);
-});
-
 //*****UPDATE operation*****//
-app.patch("/:filename", async (req, res) => {
+app.patch("/files/:filename", async (req, res) => {
   const { filename } = req.params;
-  await rename(`./storage/${filename}`, `./storage/${req.body.newFilename}`);
-  res.json({ message: "File renamed Successfully!" });
+  try {
+    await rename(`./storage/${filename}`, `./storage/${req.body.newFilename}`);
+    res.json({ message: "File renamed Successfully!" });
+  } catch (err) {
+    console.log(err);
+    res.end("Something went wrong!");
+  }
 });
 
 //*****DELETE operation*****//
-app.delete("/:filename", async (req, res) => {
+app.delete("/files/:filename", async (req, res) => {
   const { filename } = req.params;
   try {
     await rm(`./storage/${filename}`);
