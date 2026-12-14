@@ -51,9 +51,14 @@ function App() {
   // to save the file after renaming it
   async function handleSave(oldFilename) {
     try {
-      const res = await fetch(BASE_URL, {
+      // old file name will be sent through url
+      const res = await fetch(`${BASE_URL}/${oldFilename}`, {
         method: "PATCH",
-        body: JSON.stringify({ oldFilename, newFilename }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        // new file name will be sent through body of request
+        body: JSON.stringify({ newFilename }),
       });
       if (res.ok) {
         setNewFilename("");
