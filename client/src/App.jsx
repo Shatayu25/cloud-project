@@ -25,8 +25,7 @@ function App() {
     const file = e.target.files[0];
     const xhr = new XMLHttpRequest();
     // true makes the xhr request to async
-    xhr.open("POST", BASE_URL, true);
-    xhr.setRequestHeader("filename", file.name);
+    xhr.open("POST", `${BASE_URL}/${file.name}`, true);
     // loads when server sends the response after a file is completely uploaded
     xhr.addEventListener("load", () => {
       console.log(xhr.response);

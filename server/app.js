@@ -1,4 +1,5 @@
 import express from "express";
+import { createWriteStream } from "node:fs";
 import { readdir, rename, rm } from "node:fs/promises";
 
 // app is a function of express
@@ -29,6 +30,20 @@ app.use((req, res, next) => {
 //   // below given is the currying way of calling function, express.static() is a function which is called with arguments as req, res, next
 //   express.static("storage")(req, res, next);
 // });
+
+//*****CREATE operation*****//
+app.post("/:filename", (req, res) => {
+  const { filename } = req.params;
+  try {
+    const writeStream = createWriteStream(`./storage/${filename}`);
+    req.pipe(writeStream);
+    req.on("end", () => {
+      res.json({ message: "File Uploaded successfully" });
+    });
+  } catch (err) {
+    res.end("Something went wrong!");
+  }
+});
 
 //*****READ operation*****//
 // to serve directory
