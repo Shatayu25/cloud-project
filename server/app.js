@@ -2,6 +2,7 @@ import express from "express";
 import { createWriteStream } from "node:fs";
 import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import cors from "cors";
+import path from "node:path";
 
 // app is a function of express
 const app = express();
@@ -41,38 +42,52 @@ app.use(cors());
 // app.get("/directory/:dirname?", async (req, res) => {
 // optional wildcard routing ; will work for both cases; /directory as well as /directory/anything
 app.get("/directory/?*", async (req, res) => {
-  const { 0: dirname } = req.params;
+  // const { 0: dirname } = req.params;
+  // to solve the path vulnerability issue
+  const dirPath = path.join("/", req.params[0]);
   // in the case when on root page the dirname will not exist
-  const fullDirPath = `./storage/${dirname ? dirname : ""}`;
-  const filesList = await readdir(fullDirPath);
-  // to check whether a item in the storage folder is a file or directory
-  const resData = [];
-  for (const item of filesList) {
-    const stats = await stat(`${fullDirPath}/${item}`);
-    resData.push({ name: item, isDirectory: stats.isDirectory() });
+  try {
+    const fullDirPath = `./storage/${dirPath ? dirPath : ""}`;
+    const filesList = await readdir(fullDirPath);
+    // to check whether a item in the storage folder is a file or directory
+    const resData = [];
+    for (const item of filesList) {
+      const stats = await stat(`${fullDirPath}/${item}`);
+      resData.push({ name: item, isDirectory: stats.isDirectory() });
+    }
+    // console.log(resData);
+    res.json(resData);
+  } catch (err) {
+    res.json({ err: err.message });
   }
-  // console.log(resData);
-  res.json(resData);
 });
 
 // to serve file
 // app.get("/files/:filename", (req, res) => {
 // * is the wild card routing for deep level nesting
 app.get("/files/*", (req, res) => {
-  const { 0: filePath } = req.params;
+  // const { 0: filePath } = req.params;
+  // to solve the path vulnerability issue
+  const filePath = path.join("/", req.params[0]);
   // to enable the download feature
   if (req.query.action === "download") {
     res.set("Content-Disposition", "attachment");
   }
   // res.sendFile() requires an absolute path; import.meta.dirname gives the absolute path of this file's directory
-  res.sendFile(`${import.meta.dirname}/storage/${filePath}`);
+  res.sendFile(`${import.meta.dirname}/storage/${filePath}`, (err) => {
+    if (err) {
+      res.json({ err: err.message });
+    }
+  });
 });
 
 //*****CREATE operation*****//
 app.post("/directory/?*", async (req, res) => {
-  const { 0: dirname } = req.params;
+  // const { 0: dirname } = req.params;
+  // to solve the path vulnerability issue
+  const dirPath = path.join("/", req.params[0]);
   try {
-    await mkdir(`./storage/${dirname}`);
+    await mkdir(`./storage/${dirPath}`);
     res.json({ message: "Directory created Successfully!" });
   } catch (err) {
     // to show the error message in the console tab of devtools.
@@ -81,9 +96,11 @@ app.post("/directory/?*", async (req, res) => {
 });
 
 app.post("/files/*", (req, res) => {
-  const { 0: filename } = req.params;
+  // const { 0: filename } = req.params;
+  // to solve the path vulnerability issue
+  const filePath = path.join("/", req.params[0]);
   try {
-    const writeStream = createWriteStream(`./storage/${filename}`);
+    const writeStream = createWriteStream(`./storage/${filePath}`);
     req.pipe(writeStream);
     req.on("end", () => {
       res.json({ message: "File Uploaded successfully" });
@@ -95,11 +112,13 @@ app.post("/files/*", (req, res) => {
 
 //*****UPDATE operation*****//
 app.patch("/files/*", async (req, res) => {
-  const { 0: filename } = req.params;
-  const [dirname] = filename.split("/");
+  // const { 0: filename } = req.params;
+  // to solve the path vulnerability issue
+  const filePath = path.join("/", req.params[0]);
+  const [dirname] = filePath.split("/");
   try {
     await rename(
-      `./storage/${filename}`,
+      `./storage/${filePath}`,
       `./storage/${dirname}/${req.body.newFilename}`,
     );
     res.json({ message: "File renamed Successfully!" });
@@ -111,10 +130,12 @@ app.patch("/files/*", async (req, res) => {
 
 //*****DELETE operation*****//
 app.delete("/files/*", async (req, res) => {
-  const { 0: filename } = req.params;
+  // const { 0: filename } = req.params;
+  // to solve the path vulnerability issue
+  const filePath = path.join("/", req.params[0]);
   try {
     // to delete the directories as well, add recursive: true option
-    await rm(`./storage/${filename}`, { recursive: true });
+    await rm(`./storage/${filePath}`, { recursive: true });
     res.status(204).json({ message: "File deleted successfully!" });
   } catch (err) {
     console.log(err);
