@@ -9,6 +9,7 @@ function DirectoryView() {
   const [progress, setProgress] = useState(0);
   // to make the input a controlled input, below state is used
   const [newFilename, setNewFilename] = useState("");
+  const [newDirname, setNewDirname] = useState("");
   // to know on which param or url the pages is on
   const { "*": dirPath } = useParams();
 
@@ -47,6 +48,28 @@ function DirectoryView() {
   // to rename the file
   async function handleRename(oldFilename) {
     setNewFilename(oldFilename);
+  }
+
+  // to create directory
+  async function handleCreateDirectory(e) {
+    // to prevent the default behavior of reloading the page after the form submits.
+    e.preventDefault();
+    try {
+      // dirPath is written in the url, so that the add directory feature works for nested directories too
+      const url = `${BASE_URL}/directory${dirPath ? "/" + dirPath : ""}/${newDirname}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+      if (res.ok) {
+        setNewDirname("");
+        getDirectoryItems();
+      }
+    } catch (err) {
+      console.log(err.message);
+    }
   }
 
   // to save the file after renaming it
@@ -104,6 +127,18 @@ function DirectoryView() {
           onChange={(e) => setNewFilename(e.target.value)}
         />
       </div>
+      <form
+        className="flex items-center gap-2 my-2"
+        onSubmit={handleCreateDirectory}
+      >
+        <input
+          type="text"
+          className="bg-gray-200 p-1"
+          value={newDirname}
+          onChange={(e) => setNewDirname(e.target.value)}
+        />
+        <button className="cursor-pointer">Create directory</button>
+      </form>
       <ul>
         {directoriesList.map(({ name: item, isDirectory }) => (
           <li key={item}>

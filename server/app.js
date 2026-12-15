@@ -1,6 +1,6 @@
 import express from "express";
 import { createWriteStream } from "node:fs";
-import { readdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import cors from "cors";
 
 // app is a function of express
@@ -69,6 +69,17 @@ app.get("/files/*", (req, res) => {
 });
 
 //*****CREATE operation*****//
+app.post("/directory/?*", async (req, res) => {
+  const { 0: dirname } = req.params;
+  try {
+    await mkdir(`./storage/${dirname}`);
+    res.json({ message: "Directory created Successfully!" });
+  } catch (err) {
+    // to show the error message in the console tab of devtools.
+    res.status(400).json({ err: err.message });
+  }
+});
+
 app.post("/files/*", (req, res) => {
   const { 0: filename } = req.params;
   try {
@@ -78,7 +89,7 @@ app.post("/files/*", (req, res) => {
       res.json({ message: "File Uploaded successfully" });
     });
   } catch (err) {
-    res.end("Something went wrong!");
+    res.status(400).json({ err: err.message });
   }
 });
 
