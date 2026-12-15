@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useState } from "react";
 
 import { BASE_URL } from "../constants.js";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router";
 
 function DirectoryView() {
   const [directoriesList, setDirectoriesList] = useState([]);
@@ -10,7 +10,7 @@ function DirectoryView() {
   // to make the input a controlled input, below state is used
   const [newFilename, setNewFilename] = useState("");
   // to know on which param or url the pages is on
-  const { "*": dirPath = "" } = useParams();
+  const { "*": dirPath } = useParams();
 
   async function getDirectoryItems() {
     const response = await fetch(`${BASE_URL}/directory/${dirPath}`);
@@ -20,14 +20,14 @@ function DirectoryView() {
 
   useEffect(() => {
     getDirectoryItems();
-  }, []);
+  }, [dirPath]);
 
   // to show the progress while downloading the file use xhr or axios library
   function handleChange(e) {
     const file = e.target.files[0];
     const xhr = new XMLHttpRequest();
     // true makes the xhr request to async
-    xhr.open("POST", `${BASE_URL}/files/${file.name}`, true);
+    xhr.open("POST", `${BASE_URL}/files/${dirPath}/${file.name}`, true);
     // loads when server sends the response after a file is completely uploaded
     xhr.addEventListener("load", () => {
       console.log(xhr.response);
@@ -53,7 +53,7 @@ function DirectoryView() {
   async function handleSave(oldFilename) {
     try {
       // old file name will be sent through url
-      const res = await fetch(`${BASE_URL}/files/${oldFilename}`, {
+      const res = await fetch(`${BASE_URL}/files/${dirPath}/${oldFilename}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -73,7 +73,7 @@ function DirectoryView() {
   // to delete the file
   async function handleDelete(item) {
     try {
-      const res = await fetch(`${BASE_URL}/files/${item}`, {
+      const res = await fetch(`${BASE_URL}/files/${dirPath}/${item}`, {
         method: "DELETE",
       });
       if (res.ok) {
@@ -107,12 +107,24 @@ function DirectoryView() {
       <ul>
         {directoriesList.map(({ name: item, isDirectory }) => (
           <li key={item}>
-            {item} {isDirectory && <a href={`/directory/${item}`}>Open</a>}{" "}
-            {!isDirectory && (
-              <a href={`${BASE_URL}/files/${item}?action=open`}>Open</a>
+            {/* normal way */}
+            {/* {item} {isDirectory && <a href={`./${dirPath}/${item}`}>Open</a>}{" "} */}
+            {/* react-router-dom way */}
+            {item}{" "}
+            {isDirectory && (
+              <Link to={`./${item}`} relative="path">
+                Open
+              </Link>
             )}{" "}
             {!isDirectory && (
-              <a href={`${BASE_URL}/files/${item}?action=download`}>Download</a>
+              <a href={`${BASE_URL}/files/${dirPath}/${item}?action=open`}>
+                Open
+              </a>
+            )}{" "}
+            {!isDirectory && (
+              <a href={`${BASE_URL}/files/${dirPath}/${item}?action=download`}>
+                Download
+              </a>
             )}{" "}
             {/* here the item passed as an argument inside the handleRename function is the old name of the file */}
             <button

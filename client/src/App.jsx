@@ -1,14 +1,11 @@
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { createBrowserRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
+
 import DirectoryView from "./components/DirectoryView.jsx";
 
 const router = createBrowserRouter([
   {
-    path: "/",
-    element: <DirectoryView />,
-  },
-  {
-    //The * splat parameter always captures whatever part of the URL falls under the * itself
-    path: "directory/*",
+    path: "/*",
     element: <DirectoryView />,
   },
 ]);

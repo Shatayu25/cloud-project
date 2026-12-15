@@ -38,8 +38,10 @@ app.use(cors());
 //*****READ operation*****//
 // to serve directory
 // ? is for optional routing; when dirname will not exists; it ll still run for /directory
-app.get("/directory/:dirname?", async (req, res) => {
-  const { dirname } = req.params;
+// app.get("/directory/:dirname?", async (req, res) => {
+// optional wildcard routing ; will work for both cases; /directory as well as /directory/anything
+app.get("/directory/?*", async (req, res) => {
+  const { 0: dirname } = req.params;
   // in the case when on root page the dirname will not exist
   const fullDirPath = `./storage/${dirname ? dirname : ""}`;
   const filesList = await readdir(fullDirPath);
@@ -49,23 +51,26 @@ app.get("/directory/:dirname?", async (req, res) => {
     const stats = await stat(`${fullDirPath}/${item}`);
     resData.push({ name: item, isDirectory: stats.isDirectory() });
   }
+  // console.log(resData);
   res.json(resData);
 });
 
 // to serve file
-app.get("/files/:filename", (req, res) => {
-  const { filename } = req.params;
+// app.get("/files/:filename", (req, res) => {
+// * is the wild card routing for deep level nesting
+app.get("/files/*", (req, res) => {
+  const { 0: filePath } = req.params;
   // to enable the download feature
   if (req.query.action === "download") {
     res.set("Content-Disposition", "attachment");
   }
   // res.sendFile() requires an absolute path; import.meta.dirname gives the absolute path of this file's directory
-  res.sendFile(`${import.meta.dirname}/storage/${filename}`);
+  res.sendFile(`${import.meta.dirname}/storage/${filePath}`);
 });
 
 //*****CREATE operation*****//
-app.post("/files/:filename", (req, res) => {
-  const { filename } = req.params;
+app.post("/files/*", (req, res) => {
+  const { 0: filename } = req.params;
   try {
     const writeStream = createWriteStream(`./storage/${filename}`);
     req.pipe(writeStream);
@@ -78,22 +83,27 @@ app.post("/files/:filename", (req, res) => {
 });
 
 //*****UPDATE operation*****//
-app.patch("/files/:filename", async (req, res) => {
-  const { filename } = req.params;
+app.patch("/files/*", async (req, res) => {
+  const { 0: filename } = req.params;
+  const [dirname] = filename.split("/");
   try {
-    await rename(`./storage/${filename}`, `./storage/${req.body.newFilename}`);
+    await rename(
+      `./storage/${filename}`,
+      `./storage/${dirname}/${req.body.newFilename}`,
+    );
     res.json({ message: "File renamed Successfully!" });
   } catch (err) {
     console.log(err);
-    res.end("Something went wrong!");
+    res.status(400).json({ message: "Something went wrong!" });
   }
 });
 
 //*****DELETE operation*****//
-app.delete("/files/:filename", async (req, res) => {
-  const { filename } = req.params;
+app.delete("/files/*", async (req, res) => {
+  const { 0: filename } = req.params;
   try {
-    await rm(`./storage/${filename}`);
+    // to delete the directories as well, add recursive: true option
+    await rm(`./storage/${filename}`, { recursive: true });
     res.status(204).json({ message: "File deleted successfully!" });
   } catch (err) {
     console.log(err);
