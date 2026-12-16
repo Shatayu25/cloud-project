@@ -17,7 +17,7 @@ router.get("/:id", (req, res) => {
   // const filePath = path.join("/", req.params[0]);
   // to enable the download feature
   if (req.query.action === "download") {
-    res.set("Content-Disposition", "attachment");
+    res.set("Content-Disposition", `attachment; filename="${fileData.name}"`);
   }
   // res.sendFile() requires an absolute path; import.meta.dirname gives the absolute path of this file's directory
   // res.sendFile(`${import.meta.dirname}/storage/${filePath}`, (err) => {
@@ -78,7 +78,7 @@ router.patch("/:id", async (req, res) => {
   // path.dirname() keeps the dirname and remove the basename
   // const parentDirName = path.dirname(filePath);
   try {
-    fileData.name = req.body.filename;
+    fileData.name = req.body.newFilename;
     await writeFile(`./filesDB.json`, JSON.stringify(filesData));
     res.json({ message: "File renamed Successfully!" });
   } catch (err) {

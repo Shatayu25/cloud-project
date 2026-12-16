@@ -6,6 +6,7 @@ import { Link, useParams } from "react-router";
 
 function DirectoryView() {
   const [directoriesList, setDirectoriesList] = useState([]);
+  const [filesList, setFilesList] = useState([]);
   const [progress, setProgress] = useState(0);
   // to make the input a controlled input, below state is used
   const [newFilename, setNewFilename] = useState("");
@@ -16,7 +17,10 @@ function DirectoryView() {
   async function getDirectoryItems() {
     const response = await fetch(`${BASE_URL}/directory/${dirPath}`);
     const data = await response.json();
-    setDirectoriesList(data);
+    // console.log(data.directories);
+    // console.log(data.files);
+    setDirectoriesList(data.directories);
+    setFilesList(data.files);
   }
 
   useEffect(() => {
@@ -28,7 +32,7 @@ function DirectoryView() {
     const file = e.target.files[0];
     const xhr = new XMLHttpRequest();
     // true makes the xhr request to async
-    xhr.open("POST", `${BASE_URL}/files/${dirPath}/${file.name}`, true);
+    xhr.open("POST", `${BASE_URL}/file/${dirPath}/${file.name}`, true);
     // loads when server sends the response after a file is completely uploaded
     xhr.addEventListener("load", () => {
       console.log(xhr.response);
@@ -73,10 +77,10 @@ function DirectoryView() {
   }
 
   // to save the file after renaming it
-  async function handleSave(oldFilename) {
+  async function handleSave(fileId) {
     try {
       // old file name will be sent through url
-      const res = await fetch(`${BASE_URL}/files/${dirPath}/${oldFilename}`, {
+      const res = await fetch(`${BASE_URL}/file/${dirPath}/${fileId}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -94,9 +98,9 @@ function DirectoryView() {
   }
 
   // to delete the file
-  async function handleDelete(item) {
+  async function handleDelete(fileId) {
     try {
-      const res = await fetch(`${BASE_URL}/files/${dirPath}/${item}`, {
+      const res = await fetch(`${BASE_URL}/file/${dirPath}/${fileId}`, {
         method: "DELETE",
       });
       if (res.ok) {
@@ -140,41 +144,34 @@ function DirectoryView() {
         <button className="cursor-pointer">Create directory</button>
       </form>
       <ul>
-        {directoriesList.map(({ name: item, isDirectory }) => (
-          <li key={item}>
+        {filesList.map(({ name, id }) => (
+          <li key={id}>
             {/* normal way */}
             {/* {item} {isDirectory && <a href={`./${dirPath}/${item}`}>Open</a>}{" "} */}
             {/* react-router-dom way */}
-            {item}{" "}
-            {isDirectory && (
+            {name}{" "}
+            {/* {isDirectory && (
               <Link to={`./${item}`} relative="path">
                 Open
               </Link>
-            )}{" "}
-            {!isDirectory && (
-              <a href={`${BASE_URL}/files/${dirPath}/${item}?action=open`}>
-                Open
-              </a>
-            )}{" "}
-            {!isDirectory && (
-              <a href={`${BASE_URL}/files/${dirPath}/${item}?action=download`}>
+            )}{" "} */}
+            {<a href={`${BASE_URL}/file/${dirPath}/${id}?action=open`}>Open</a>}{" "}
+            {
+              <a href={`${BASE_URL}/file/${dirPath}/${id}?action=download`}>
                 Download
               </a>
-            )}{" "}
+            }{" "}
             {/* here the item passed as an argument inside the handleRename function is the old name of the file */}
             <button
               className="cursor-pointer"
-              onClick={() => handleRename(item)}
+              onClick={() => handleRename(name)}
             >
               Rename
             </button>{" "}
-            <button className="cursor-pointer" onClick={() => handleSave(item)}>
+            <button className="cursor-pointer" onClick={() => handleSave(id)}>
               Save
             </button>{" "}
-            <button
-              className="cursor-pointer"
-              onClick={() => handleDelete(item)}
-            >
+            <button className="cursor-pointer" onClick={() => handleDelete(id)}>
               Delete
             </button>
           </li>
