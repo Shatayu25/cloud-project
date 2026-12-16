@@ -1,38 +1,54 @@
 import express from "express";
 import { createWriteStream } from "fs";
-import { rename, rm } from "fs/promises";
+import { rename, rm, writeFile } from "fs/promises";
 import path from "path";
+import filesData from "../filesDB.json" with { type: "json" };
 
 const router = express.Router();
 
 // to serve file
 // app.get("/files/:filename", (req, res) => {
 // * is the wild card routing for deep level nesting
-router.get("/*", (req, res) => {
-  // const { 0: filePath } = req.params;
+router.get("/:id", (req, res) => {
+  const { id } = req.params;
+  const fileData = filesData.find((file) => file.id === id);
   // to solve the path vulnerability issue
-  const filePath = path.join("/", req.params[0]);
+  // const filePath = path.join("/", req.params[0]);
   // to enable the download feature
   if (req.query.action === "download") {
     res.set("Content-Disposition", "attachment");
   }
   // res.sendFile() requires an absolute path; import.meta.dirname gives the absolute path of this file's directory
   // res.sendFile(`${import.meta.dirname}/storage/${filePath}`, (err) => {
-  res.sendFile(path.join(process.cwd(), "storage", filePath), (err) => {
-    if (err) {
-      res.json({ err: err.message });
-    }
-  });
+  res.sendFile(
+    path.join(process.cwd(), "storage", `${id}${fileData.extension}`),
+    (err) => {
+      if (err) {
+        res.json({ err: err.message });
+      }
+    },
+  );
 });
 
-router.post("/*", (req, res) => {
-  // const { 0: filename } = req.params;
+router.post("/:filename", (req, res) => {
+  const { filename } = req.params;
+  // to give random id to the created file
+  const id = crypto.randomUUID();
+  // to get the extension of the file created
+  const extension = path.extname(filename);
+  const fullFileName = `${id}${extension}`;
   // to solve the path vulnerability issue
-  const filePath = path.join("/", req.params[0]);
+  // const filePath = path.join("/", req.params[0]);
   try {
-    const writeStream = createWriteStream(path.join("./storage", filePath));
+    const writeStream = createWriteStream(path.join("./storage", fullFileName));
     req.pipe(writeStream);
-    writeStream.on("finish", () => {
+    writeStream.on("finish", async () => {
+      filesData.push({
+        id,
+        name: filename,
+        extension,
+      });
+      await writeFile("./filesDB.json", JSON.stringify(filesData));
       res.json({ message: "File Uploaded successfully" });
     });
   } catch (err) {
@@ -41,40 +57,48 @@ router.post("/*", (req, res) => {
 });
 
 //*****UPDATE operation*****//
-router.patch("/*", async (req, res) => {
-  // const { 0: filename } = req.params;
+router.patch("/:id", async (req, res) => {
+  const { id } = req.params;
+  const fileData = filesData.find((file) => file.id === id);
+  if (!fileData) {
+    res.status(404).json({ message: "File not found!" });
+  }
   // to solve the path vulnerability issue
-  const filePath = path.join("/", req.params[0]);
+  // const filePath = path.join("/", req.params[0]);
   // path.dirname() keeps the dirname and remove the basename
-  const parentDirName = path.dirname(filePath);
+  // const parentDirName = path.dirname(filePath);
   try {
-    await rename(
-      path.join("./storage", filePath),
-      path.join(
-        "./storage",
-        parentDirName,
-        path.basename(req.body.newFilename),
-      ),
-    );
+    fileData.name = req.body.filename;
+    await writeFile(`./filesDB.json`, JSON.stringify(filesData));
     res.json({ message: "File renamed Successfully!" });
   } catch (err) {
     console.log(err);
-    res.status(400).json({ err: err.message });
+    res.status(500).json({ err: err.message });
   }
 });
 
 //*****DELETE operation*****//
-router.delete("/*", async (req, res) => {
-  // const { 0: filename } = req.params;
+router.delete("/:id", async (req, res) => {
+  const { id } = req.params;
+  const fileIndex = filesData.findIndex((file) => file.id === id);
   // to solve the path vulnerability issue
-  const filePath = path.join("/", req.params[0]);
+  // const filePath = path.join("/", req.params[0]);
+  // guard clause to solve the error if an unknown file id is sent
+  if (fileIndex === -1) {
+    res.status(404).json({ message: "File Not Found!" });
+    return;
+  }
+  const fileData = filesData[fileIndex];
   try {
-    // to delete the directories as well, add recursive: true option
-    await rm(path.join("./storage", filePath), { recursive: true });
-    res.status(204).json({ message: "File deleted successfully!" });
+    // to remove the file from the storage folder(on the disk)
+    await rm(path.join("./storage", `${id}${fileData.extension}`));
+    // to remove the file data from the filesDB.json
+    filesData.splice(fileIndex, 1);
+    await writeFile("./filesDB.json", JSON.stringify(filesData));
+    res.status(204).end();
   } catch (err) {
     console.log(err);
-    res.end("File not found!");
+    res.status(500).json({ err: err.message });
   }
 });
 
