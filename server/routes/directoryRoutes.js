@@ -1,32 +1,27 @@
 import express from "express";
-import { mkdir, readdir, stat } from "fs/promises";
+import { mkdir } from "fs/promises";
 import path from "path";
+import directoriesData from "../directoriesDB.json" with { type: "json" };
+import filesData from "../filesDB.json" with { type: "json" };
 
 const router = express.Router();
 
 //*****READ operation*****//
-// to serve directory
-// ? is for optional routing; when dirname will not exists; it ll still run for /directory
-// app.get("/directory/:dirname?", async (req, res) => {
-// optional wildcard routing ; will work for both cases; /directory as well as /directory/anything
-router.get("/?*", async (req, res) => {
-  // const { 0: dirname } = req.params;
-  // to solve the path vulnerability issue
-  const dirPath = path.join("/", req.params[0]);
-  // in the case when on root page the dirname will not exist
-  try {
-    const fullDirPath = `./storage/${dirPath ? dirPath : ""}`;
-    const filesList = await readdir(fullDirPath);
-    // to check whether a item in the storage folder is a file or directory
-    const resData = [];
-    for (const item of filesList) {
-      const stats = await stat(`${fullDirPath}/${item}`);
-      resData.push({ name: item, isDirectory: stats.isDirectory() });
-    }
-    // console.log(resData);
-    res.json(resData);
-  } catch (err) {
-    res.json({ err: err.message });
+// id will be optional, as for root directory no id is required;
+router.get("/:id?", async (req, res) => {
+  const { id } = req.params;
+  // to handle when the user is on the root page
+  if (!id) {
+    const directoryData = directoriesData[0];
+    const files = directoryData.files.map((fileId) =>
+      filesData.find((file) => file.id === fileId),
+    );
+    res.json({ ...directoryData, files });
+  } else {
+    const directoryData = directoriesData.find(
+      (directoryData) => directoryData.id === id,
+    );
+    res.json(directoryData);
   }
 });
 

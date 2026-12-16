@@ -1,7 +1,8 @@
 import express from "express";
 import { createWriteStream } from "fs";
-import { rename, rm, writeFile } from "fs/promises";
+import { rm, writeFile } from "fs/promises";
 import path from "path";
+import directoriesData from "../directoriesDB.json" with { type: "json" };
 import filesData from "../filesDB.json" with { type: "json" };
 
 const router = express.Router();
@@ -32,6 +33,8 @@ router.get("/:id", (req, res) => {
 
 router.post("/:filename", (req, res) => {
   const { filename } = req.params;
+  // to set the parentDirId for the file; (parentdirid is the format in which the parentDirId is received from the headers)
+  const parentDirId = req.headers.parentdirid || directoriesData[0].id;
   // to give random id to the created file
   const id = crypto.randomUUID();
   // to get the extension of the file created
@@ -47,7 +50,14 @@ router.post("/:filename", (req, res) => {
         id,
         name: filename,
         extension,
+        parentDirId,
       });
+      // to add the file id inside the files array of its parent directory
+      const parentDirData = directoriesData.find(
+        (directory) => directory.id === parentDirId,
+      );
+      parentDirData.files.push(id);
+      await writeFile("./directoriesDB.json", JSON.stringify(directoriesData));
       await writeFile("./filesDB.json", JSON.stringify(filesData));
       res.json({ message: "File Uploaded successfully" });
     });
@@ -95,6 +105,12 @@ router.delete("/:id", async (req, res) => {
     // to remove the file data from the filesDB.json
     filesData.splice(fileIndex, 1);
     await writeFile("./filesDB.json", JSON.stringify(filesData));
+    // to remove the file from the directoriesDB.json
+    const parentDirData = directoriesData.find(
+      (directoryData) => directoryData.id === fileData.parentDirId,
+    );
+    parentDirData.files = parentDirData.files.filter((fileId) => fileId !== id);
+    await writeFile(`./directoriesDB.json`, JSON.stringify(directoriesData));
     res.status(204).end();
   } catch (err) {
     console.log(err);
