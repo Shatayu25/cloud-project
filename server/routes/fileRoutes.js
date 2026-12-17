@@ -7,14 +7,10 @@ import filesData from "../filesDB.json" with { type: "json" };
 
 const router = express.Router();
 
-// to serve file
-// app.get("/files/:filename", (req, res) => {
-// * is the wild card routing for deep level nesting
+//*****READ operation*****//
 router.get("/:id", (req, res) => {
   const { id } = req.params;
   const fileData = filesData.find((file) => file.id === id);
-  // to solve the path vulnerability issue
-  // const filePath = path.join("/", req.params[0]);
   // to enable the download feature
   if (req.query.action === "download") {
     res.set("Content-Disposition", `attachment; filename="${fileData.name}"`);
@@ -31,17 +27,15 @@ router.get("/:id", (req, res) => {
   );
 });
 
-router.post("/:filename", (req, res) => {
-  const { filename } = req.params;
-  // to set the parentDirId for the file; (parentdirid is the format in which the parentDirId is received from the headers)
-  const parentDirId = req.headers.parentdirid || directoriesData[0].id;
+//*****CREATE operation*****//
+router.post("/:parentDirId?", (req, res) => {
+  const parentDirId = req.params.parentDirId || directoriesData[0].id;
+  const filename = req.headers.filename;
   // to give random id to the created file
   const id = crypto.randomUUID();
   // to get the extension of the file created
   const extension = path.extname(filename);
   const fullFileName = `${id}${extension}`;
-  // to solve the path vulnerability issue
-  // const filePath = path.join("/", req.params[0]);
   try {
     const writeStream = createWriteStream(path.join("./storage", fullFileName));
     req.pipe(writeStream);
@@ -73,10 +67,6 @@ router.patch("/:id", async (req, res) => {
   if (!fileData) {
     res.status(404).json({ message: "File not found!" });
   }
-  // to solve the path vulnerability issue
-  // const filePath = path.join("/", req.params[0]);
-  // path.dirname() keeps the dirname and remove the basename
-  // const parentDirName = path.dirname(filePath);
   try {
     fileData.name = req.body.newFilename;
     await writeFile(`./filesDB.json`, JSON.stringify(filesData));
@@ -91,9 +81,6 @@ router.patch("/:id", async (req, res) => {
 router.delete("/:id", async (req, res) => {
   const { id } = req.params;
   const fileIndex = filesData.findIndex((file) => file.id === id);
-  // to solve the path vulnerability issue
-  // const filePath = path.join("/", req.params[0]);
-  // guard clause to solve the error if an unknown file id is sent
   if (fileIndex === -1) {
     res.status(404).json({ message: "File Not Found!" });
     return;

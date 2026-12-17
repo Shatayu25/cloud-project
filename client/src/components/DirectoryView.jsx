@@ -1,8 +1,7 @@
-import { useEffect } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { BASE_URL } from "../constants.js";
 import { Link, useParams } from "react-router";
+import { BASE_URL } from "../constants.js";
 
 function DirectoryView() {
   const [directoriesList, setDirectoriesList] = useState([]);
@@ -12,10 +11,11 @@ function DirectoryView() {
   const [newFilename, setNewFilename] = useState("");
   const [newDirname, setNewDirname] = useState("");
   // to know on which param or url the pages is on
-  const { "*": dirPath } = useParams();
+  const { dirId } = useParams();
 
+  // to get the directories and files inside them
   async function getDirectoryItems() {
-    const response = await fetch(`${BASE_URL}/directory/${dirPath}`);
+    const response = await fetch(`${BASE_URL}/directory/${dirId || ""}`);
     const data = await response.json();
     // console.log(data.directories);
     // console.log(data.files);
@@ -25,14 +25,36 @@ function DirectoryView() {
 
   useEffect(() => {
     getDirectoryItems();
-  }, [dirPath]);
+  }, [dirId]);
+
+  // to create directory
+  async function handleCreateDirectory(e) {
+    // to prevent the default behavior of reloading the page after the form submits.
+    e.preventDefault();
+    try {
+      const res = await fetch(`${BASE_URL}/directory/${dirId}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          dirname: newDirname,
+        },
+      });
+      if (res.ok) {
+        setNewDirname("");
+        getDirectoryItems();
+      }
+    } catch (err) {
+      console.log(err.message);
+    }
+  }
 
   // to show the progress while downloading the file use xhr or axios library
   function handleChange(e) {
     const file = e.target.files[0];
     const xhr = new XMLHttpRequest();
     // true makes the xhr request to async
-    xhr.open("POST", `${BASE_URL}/file/${dirPath}/${file.name}`, true);
+    xhr.open("POST", `${BASE_URL}/file/${dirId || ""}`, true);
+    xhr.setRequestHeader("filename", file.name);
     // loads when server sends the response after a file is completely uploaded
     xhr.addEventListener("load", () => {
       console.log(xhr.response);
@@ -50,37 +72,14 @@ function DirectoryView() {
   }
 
   // to rename the file
-  async function handleRename(oldFilename) {
+  async function handleRenameFile(oldFilename) {
     setNewFilename(oldFilename);
   }
 
-  // to create directory
-  async function handleCreateDirectory(e) {
-    // to prevent the default behavior of reloading the page after the form submits.
-    e.preventDefault();
-    try {
-      // dirPath is written in the url, so that the add directory feature works for nested directories too
-      const url = `${BASE_URL}/directory${dirPath ? "/" + dirPath : ""}/${newDirname}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-      });
-      if (res.ok) {
-        setNewDirname("");
-        getDirectoryItems();
-      }
-    } catch (err) {
-      console.log(err.message);
-    }
-  }
-
   // to save the file after renaming it
-  async function handleSave(fileId) {
+  async function handleSaveFile(fileId) {
     try {
-      // old file name will be sent through url
-      const res = await fetch(`${BASE_URL}/file/${dirPath}/${fileId}`, {
+      const res = await fetch(`${BASE_URL}/file/${fileId}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -98,9 +97,9 @@ function DirectoryView() {
   }
 
   // to delete the file
-  async function handleDelete(fileId) {
+  async function handleDeleteFile(fileId) {
     try {
-      const res = await fetch(`${BASE_URL}/file/${dirPath}/${fileId}`, {
+      const res = await fetch(`${BASE_URL}/file/${fileId}`, {
         method: "DELETE",
       });
       if (res.ok) {
@@ -144,34 +143,34 @@ function DirectoryView() {
         <button className="cursor-pointer">Create directory</button>
       </form>
       <ul>
+        {directoriesList.map(({ name, id }) => (
+          <li key={id}>
+            {name} <Link to={`/directory/${id}`}>Open</Link>{" "}
+            <button>Rename</button> <button>Save</button>{" "}
+            <button>Delete</button>
+          </li>
+        ))}
         {filesList.map(({ name, id }) => (
           <li key={id}>
-            {/* normal way */}
-            {/* {item} {isDirectory && <a href={`./${dirPath}/${item}`}>Open</a>}{" "} */}
-            {/* react-router-dom way */}
-            {name}{" "}
-            {/* {isDirectory && (
-              <Link to={`./${item}`} relative="path">
-                Open
-              </Link>
-            )}{" "} */}
-            {<a href={`${BASE_URL}/file/${dirPath}/${id}?action=open`}>Open</a>}{" "}
-            {
-              <a href={`${BASE_URL}/file/${dirPath}/${id}?action=download`}>
-                Download
-              </a>
-            }{" "}
+            {name} {<a href={`${BASE_URL}/file/${id}?action=open`}>Open</a>}{" "}
+            {<a href={`${BASE_URL}/file/${id}?action=download`}>Download</a>}{" "}
             {/* here the item passed as an argument inside the handleRename function is the old name of the file */}
             <button
               className="cursor-pointer"
-              onClick={() => handleRename(name)}
+              onClick={() => handleRenameFile(name)}
             >
               Rename
             </button>{" "}
-            <button className="cursor-pointer" onClick={() => handleSave(id)}>
+            <button
+              className="cursor-pointer"
+              onClick={() => handleSaveFile(id)}
+            >
               Save
             </button>{" "}
-            <button className="cursor-pointer" onClick={() => handleDelete(id)}>
+            <button
+              className="cursor-pointer"
+              onClick={() => handleDeleteFile(id)}
+            >
               Delete
             </button>
           </li>

@@ -5,9 +5,13 @@ import DirectoryView from "./components/DirectoryView.jsx";
 
 const router = createBrowserRouter([
   {
-    path: "/*",
+    path: "/",
     element: <DirectoryView />,
   },
+  {
+    path: "/directory/:dirId",
+    element: <DirectoryView />,
+  }
 ]);
 
 function App() {
