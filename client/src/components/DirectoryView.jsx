@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 
 import { Link, useParams } from "react-router";
+import { useNavigate } from "react-router";
 import { BASE_URL } from "../constants.js";
 
 function DirectoryView() {
+  const navigate = useNavigate();
   const [directoriesList, setDirectoriesList] = useState([]);
   const [filesList, setFilesList] = useState([]);
   const [progress, setProgress] = useState(0);
@@ -16,10 +18,16 @@ function DirectoryView() {
 
   // to get the directories and files inside them
   async function getDirectoryItems() {
-    const response = await fetch(`${BASE_URL}/directory/${dirId || ""}`);
+    const response = await fetch(`${BASE_URL}/directory/${dirId || ""}`, {
+      // to include the cookie; when the get request is sent for the directories
+      credentials: "include",
+    });
+    // to redirect to login page if cookie is not present with the user
+    if (response.status === 400) {
+      navigate("/user/login");
+      return;
+    }
     const data = await response.json();
-    // console.log(data.directories);
-    // console.log(data.files);
     setDirectoriesList(data.directories);
     setFilesList(data.files);
   }
@@ -39,6 +47,7 @@ function DirectoryView() {
           "Content-Type": "application/json",
           dirname: createDirname,
         },
+        credentials: "include",
       });
       if (res.ok) {
         setCreateDirname("");

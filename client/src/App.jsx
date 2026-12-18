@@ -3,6 +3,7 @@ import { RouterProvider } from "react-router/dom";
 
 import DirectoryView from "./components/DirectoryView.jsx";
 import Register from "./components/Register.jsx";
+import Login from "./components/Login.jsx";
 
 const router = createBrowserRouter([
   {
@@ -16,6 +17,10 @@ const router = createBrowserRouter([
   {
     path: "/user/register",
     element: <Register />,
+  },
+  {
+    path: "/user/login",
+    element: <Login />,
   },
 ]);
 
