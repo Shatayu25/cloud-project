@@ -154,7 +154,17 @@ function DirectoryView() {
 
   return (
     <div className="m-4">
-      <h1 className="text-xl font-bold">My Files</h1>
+      <div>
+        <h1 className="text-2xl font-bold">My Files</h1>
+      </div>
+      <div className="flex gap-2 my-2 italic justify-end items-center">
+        <div className=" text-blue-600 underline hover:text-blue-900">
+          <Link to="/user/register">Register</Link>
+        </div>
+        <div className="flex gap-2 my-4 italic justify-end text-blue-600 underline hover:text-blue-900">
+          <Link to="/user/login">Login</Link>
+        </div>
+      </div>
       <div className="flex items-center gap-2">
         <input
           type="file"

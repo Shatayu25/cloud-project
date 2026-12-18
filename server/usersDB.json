@@ -1,0 +1,16 @@
+[
+  {
+    "id": "4b4d56ec-637d-4ad1-916d-6286e2058e72",
+    "name": "Shatayu Deshpande",
+    "email": "sd@gmail.com",
+    "password": "abcd",
+    "rootDirId": "1e8943a3-9540-4937-8862-0717c366d973"
+  },
+  {
+    "id": "850a2e73-b021-4043-ab76-a829bd3051e6",
+    "name": "Sachin Revgade",
+    "email": "sr@gmail.com",
+    "password": "abcd",
+    "rootDirId": "d8386a19-669e-4833-97c1-a218c7070c96"
+  }
+]
