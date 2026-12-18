@@ -2,15 +2,8 @@
   {
     "id": "608d669d-c00f-4727-a6b4-280c965f4a33",
     "name": "root",
-    "parentDir": null,
+    "parentDirId": null,
     "files": ["3e6f7b57-30a3-4c81-a57b-c38ebe7df565"],
-    "directories": ["28012d38-1b36-4e88-b3ac-e53114cfe26b"]
-  },
-  {
-    "id": "28012d38-1b36-4e88-b3ac-e53114cfe26b",
-    "name": "test",
-    "parentDirId": "608d669d-c00f-4727-a6b4-280c965f4a33",
-    "files": [],
     "directories": []
   }
 ]

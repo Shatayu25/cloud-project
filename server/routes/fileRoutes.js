@@ -72,7 +72,6 @@ router.patch("/:id", async (req, res) => {
     await writeFile(`./filesDB.json`, JSON.stringify(filesData));
     res.json({ message: "File renamed Successfully!" });
   } catch (err) {
-    console.log(err);
     res.status(500).json({ err: err.message });
   }
 });

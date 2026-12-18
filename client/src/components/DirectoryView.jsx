@@ -9,6 +9,7 @@ function DirectoryView() {
   const [progress, setProgress] = useState(0);
   // to make the input a controlled input, below state is used
   const [newFilename, setNewFilename] = useState("");
+  const [createDirname, setCreateDirname] = useState("");
   const [newDirname, setNewDirname] = useState("");
   // to know on which param or url the pages is on
   const { dirId } = useParams();
@@ -36,8 +37,32 @@ function DirectoryView() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          dirname: newDirname,
+          dirname: createDirname,
         },
+      });
+      if (res.ok) {
+        setCreateDirname("");
+        getDirectoryItems();
+      }
+    } catch (err) {
+      console.log(err.message);
+    }
+  }
+
+  // to rename the directory
+  function handleRenameDir(oldDirname) {
+    setNewDirname(oldDirname);
+  }
+
+  // to save the directory after renaming it
+  async function handleSaveDir(directoryId) {
+    try {
+      const res = await fetch(`${BASE_URL}/directory/${directoryId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ newDirname }),
       });
       if (res.ok) {
         setNewDirname("");
@@ -48,7 +73,24 @@ function DirectoryView() {
     }
   }
 
-  // to show the progress while downloading the file use xhr or axios library
+  // to delete the directory
+  async function handleDeleteDir(directoryId) {
+    try {
+      const res = await fetch(`${BASE_URL}/directory/${directoryId}`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+      if (res.ok) {
+        getDirectoryItems();
+      }
+    } catch (err) {
+      console.log(err.message);
+    }
+  }
+
+  // [File Upload] to show the progress while downloading the file use xhr or axios library
   function handleChange(e) {
     const file = e.target.files[0];
     const xhr = new XMLHttpRequest();
@@ -72,7 +114,7 @@ function DirectoryView() {
   }
 
   // to rename the file
-  async function handleRenameFile(oldFilename) {
+  function handleRenameFile(oldFilename) {
     setNewFilename(oldFilename);
   }
 
@@ -122,8 +164,21 @@ function DirectoryView() {
         <p>Progress: {progress}%</p>
       </div>
       <div className="flex items-center gap-2 my-1">
+        <label htmlFor="directory">Rename Directory: -</label>
         <input
           type="text"
+          id="directory"
+          className="bg-gray-200 p-1"
+          // to make the input field a controlled component
+          value={newDirname}
+          onChange={(e) => setNewDirname(e.target.value)}
+        />
+      </div>
+      <div className="flex items-center gap-2 my-1">
+        <label htmlFor="file">Rename File: -</label>
+        <input
+          type="text"
+          id="file"
           className="bg-gray-200 p-1"
           // to make the input field a controlled component
           value={newFilename}
@@ -134,20 +189,36 @@ function DirectoryView() {
         className="flex items-center gap-2 my-2"
         onSubmit={handleCreateDirectory}
       >
+        <button className="cursor-pointer">Create directory</button>
         <input
           type="text"
           className="bg-gray-200 p-1"
-          value={newDirname}
-          onChange={(e) => setNewDirname(e.target.value)}
+          value={createDirname}
+          onChange={(e) => setCreateDirname(e.target.value)}
         />
-        <button className="cursor-pointer">Create directory</button>
       </form>
       <ul>
         {directoriesList.map(({ name, id }) => (
           <li key={id}>
             {name} <Link to={`/directory/${id}`}>Open</Link>{" "}
-            <button>Rename</button> <button>Save</button>{" "}
-            <button>Delete</button>
+            <button
+              className="cursor-pointer"
+              onClick={() => handleRenameDir(name)}
+            >
+              Rename
+            </button>{" "}
+            <button
+              className="cursor-pointer"
+              onClick={() => handleSaveDir(id)}
+            >
+              Save
+            </button>{" "}
+            <button
+              className="cursor-pointer"
+              onClick={() => handleDeleteDir(id)}
+            >
+              Delete
+            </button>
           </li>
         ))}
         {filesList.map(({ name, id }) => (
