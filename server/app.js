@@ -13,9 +13,16 @@ app.use(express.json());
 // middleware to solve the cors issue
 app.use(cors());
 
+
 // organizing routes using express.router(); [middlewares for handling routes]
 app.use("/directory", directoryRoutes);
 app.use("/file", fileRoutes);
+
+// global middleware to handle the errors
+app.use((err, req, res, next) => {
+  res.status(err.status || 500).json({ err: err.message });
+});
+
 
 // equivalent to server.listen() of http module
 app.listen(port, () => {

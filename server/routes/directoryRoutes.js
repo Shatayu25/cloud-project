@@ -8,7 +8,7 @@ const router = express.Router();
 
 //*****READ operation*****//
 // id will be optional, as for root directory no id is required;
-router.get("/:id?", async (req, res) => {
+router.get("/:id?", async (req, res, next) => {
   const { id } = req.params;
   try {
     const directoryData = id
@@ -20,21 +20,17 @@ router.get("/:id?", async (req, res) => {
     const directories = directoryData.directories.map((dirId) =>
       directoriesData.find((directory) => directory.id === dirId),
     );
-    res.json({ ...directoryData, files, directories });
+    return res.status(200).json({ ...directoryData, files, directories });
   } catch (err) {
-    res.json({ err: err.message });
+    next(err);
   }
 });
 
 //*****CREATE operation*****//
-router.post("/:parentDirId?", async (req, res) => {
+router.post("/:parentDirId?", async (req, res, next) => {
   const parentDirId = req.params.parentDirId || directoriesData[0].id;
   const { dirname } = req.headers;
   const id = crypto.randomUUID();
-  // const { 0: dirname } = req.params;
-  // to solve the path vulnerability issue
-  // const dirPath = path.join("/", req.params[0]);
-  // to add the newly create directory's id to the directories array of root directory
   const parentDir = directoriesData.find(
     (directory) => directory.id === parentDirId,
   );
@@ -49,33 +45,33 @@ router.post("/:parentDirId?", async (req, res) => {
   });
   try {
     await writeFile(`./directoriesDB.json`, JSON.stringify(directoriesData));
-    res.json({ message: "Directory created successfully!" });
+    return res.status(200).json({ message: "Directory created successfully!" });
   } catch (err) {
     // to show the error message in the console tab of devtools.
-    res.status(400).json({ err: err.message });
+    next(err);
   }
 });
 
 //*****UPDATE operation*****//
-router.patch("/:id?", async (req, res) => {
+router.patch("/:id?", async (req, res, next) => {
   const { id } = req.params;
   const directoryData = directoriesData.find(
     (directory) => directory.id === id,
   );
   if (!directoryData) {
-    res.status(404).json({ message: "Directory Not Found!" });
+    return res.status(404).json({ message: "Directory Not Found!" });
   }
   try {
     directoryData.name = req.body.newDirname;
     await writeFile("./directoriesDB.json", JSON.stringify(directoriesData));
-    res.json({ message: "Directory renamed successfully!" });
+    return res.status(200).json({ message: "Directory renamed successfully!" });
   } catch (err) {
-    res.status(500).json({ err: err.message });
+    next(err);
   }
 });
 
 //*****DELETE operation*****//
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", async (req, res, next) => {
   try {
     const { id } = req.params;
 
@@ -141,7 +137,7 @@ router.delete("/:id", async (req, res) => {
     await writeFile("./directoriesDB.json", JSON.stringify(directoriesData));
     res.json({ message: "Delete successful!" });
   } catch (err) {
-    res.status(500).json({ err: err.message });
+    next(err);
   }
 });
 
