@@ -1,6 +1,6 @@
 import express from "express";
 import { writeFile } from "node:fs/promises";
-import checkAuth from "../auth.js";
+import checkAuth from "../middlewares/auth.js";
 import directoriesData from "../directoriesDB.json" with { type: "json" };
 import usersData from "../usersDB.json" with { type: "json" };
 
