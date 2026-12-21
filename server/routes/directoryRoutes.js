@@ -2,25 +2,39 @@ import express from "express";
 import { rm, writeFile } from "node:fs/promises";
 import directoriesData from "../directoriesDB.json" with { type: "json" };
 import filesData from "../filesDB.json" with { type: "json" };
+import usersData from "../usersDB.json" with { type: "json" };
 import path from "node:path";
 
 const router = express.Router();
 
 //*****READ operation*****//
-// id will be optional, as for root directory no id is required;
 router.get("/:id?", async (req, res, next) => {
   const { id } = req.params;
+  const userId = req.cookies.uid;
   try {
-    const directoryData = id
-      ? directoriesData.find((directoryData) => directoryData.id === id)
-      : directoriesData[0];
-    const files = directoryData.files.map((fileId) =>
-      filesData.find((file) => file.id === fileId),
+    // guard clause to check whether the user exists or not
+    const user = usersData.find((user) => user.id === userId);
+    if (!user) {
+      return res.status(404).json({ message: "User does not exist" });
+    }
+    //  to show the desired directory to user
+    const targetId = id ? id : user.rootDirId;
+    const directoryData = directoriesData.find(
+      (directoryData) =>
+        // also to check that the directory data belongs to the logged in user or not
+        directoryData.id === targetId && directoryData.userId === userId,
     );
+    // guard clause to check the existence of the directory
+    if (!directoryData) {
+      return res.status(404).json({ message: "Directory Not Found!" });
+    }
+    // const files = directoryData.files.map((fileId) =>
+    //   filesData.find((file) => file.id === fileId),
+    // );
     const directories = directoryData.directories.map((dirId) =>
       directoriesData.find((directory) => directory.id === dirId),
     );
-    return res.status(200).json({ ...directoryData, files, directories });
+    return res.status(200).json({ ...directoryData, directories });
   } catch (err) {
     next(err);
   }
@@ -28,18 +42,29 @@ router.get("/:id?", async (req, res, next) => {
 
 //*****CREATE operation*****//
 router.post("/:parentDirId?", async (req, res, next) => {
-  const parentDirId = req.params.parentDirId || directoriesData[0].id;
+  const { parentDirId } = req.params;
+  const userId = req.cookies.uid;
   const { dirname } = req.headers;
   const id = crypto.randomUUID();
-  const parentDir = directoriesData.find(
-    (directory) => directory.id === parentDirId,
+  const user = usersData.find((user) => user.id === userId);
+  if (!user) {
+    return res.status(404).json({ message: "User does not exist!" });
+  }
+  const targetId = parentDirId ? parentDirId : user.rootDirId;
+  const parentDirData = directoriesData.find(
+    // additional check to prevent a user to add a directory to another user's directory
+    (directory) => directory.id === targetId && directory.userId === userId,
   );
-  parentDir.directories.push(id);
+  if (!parentDirData) {
+    return res.status(404).json({ message: "Operation not allowed!" });
+  }
+  parentDirData.directories.push(id);
   // to push the details of the newly created directory in the directoriesDB.json
   directoriesData.push({
     id,
     name: dirname,
-    parentDirId,
+    parentDirId: targetId,
+    userId,
     files: [],
     directories: [],
   });

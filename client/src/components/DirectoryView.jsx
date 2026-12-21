@@ -5,6 +5,8 @@ import { useNavigate } from "react-router";
 import { BASE_URL } from "../constants.js";
 
 function DirectoryView() {
+  const { dirId } = useParams();
+
   const navigate = useNavigate();
   const [directoriesList, setDirectoriesList] = useState([]);
   const [filesList, setFilesList] = useState([]);
@@ -13,8 +15,6 @@ function DirectoryView() {
   const [newFilename, setNewFilename] = useState("");
   const [createDirname, setCreateDirname] = useState("");
   const [newDirname, setNewDirname] = useState("");
-  // to know on which param or url the pages is on
-  const { dirId } = useParams();
 
   // to get the directories and files inside them
   async function getDirectoryItems() {
@@ -41,7 +41,7 @@ function DirectoryView() {
     // to prevent the default behavior of reloading the page after the form submits.
     e.preventDefault();
     try {
-      const res = await fetch(`${BASE_URL}/directory/${dirId}`, {
+      const res = await fetch(`${BASE_URL}/directory/${dirId || ""}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -90,6 +90,7 @@ function DirectoryView() {
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: "include",
       });
       if (res.ok) {
         getDirectoryItems();
