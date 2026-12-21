@@ -166,6 +166,17 @@ function DirectoryView() {
     }
   }
 
+  // to logout the user
+  async function handleLogout() {
+    const res = await fetch(`${BASE_URL}/user/logout`, {
+      method: "POST",
+      credentials: "include",
+    });
+    if (res.ok) {
+      navigate("/user/login");
+    }
+  }
+
   return (
     <div className="m-4">
       <div>
@@ -177,6 +188,11 @@ function DirectoryView() {
         </div>
         <div className="flex gap-2 my-4 italic justify-end text-blue-600 underline hover:text-blue-900">
           <Link to="/user/login">Login</Link>
+        </div>
+        <div className="flex gap-2 my-4 italic justify-end text-blue-600 underline hover:text-blue-900">
+          <button onClick={handleLogout} className="cursor-pointer">
+            Logout
+          </button>
         </div>
       </div>
       <div className="flex items-center gap-2">

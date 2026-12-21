@@ -1,9 +1,18 @@
 import express from "express";
 import { writeFile } from "node:fs/promises";
+import checkAuth from "../auth.js";
 import directoriesData from "../directoriesDB.json" with { type: "json" };
 import usersData from "../usersDB.json" with { type: "json" };
 
 const router = express.Router();
+
+// to get the logged in details of the user on the frontend
+router.get("/", checkAuth, (req, res) => {
+  res.status(200).json({
+    name: req.user.name,
+    email: req.user.email,
+  });
+});
 
 router.post("/register", async (req, res, next) => {
   const { name, email, password } = req.body;
@@ -73,6 +82,15 @@ router.post("/login", async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+// to logout the user
+router.post("/logout", (req, res) => {
+  res.cookie("uid", "", {
+    maxAge: 0,
+  });
+  // is it recommended to sent no content response and empty body as response
+  res.status(204).end();
 });
 
 export default router;
