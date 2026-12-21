@@ -7,6 +7,12 @@ const router = express.Router();
 
 router.post("/register", async (req, res, next) => {
   const { name, email, password } = req.body;
+  // guard clause
+  if (!name || !email || !password) {
+    return res
+      .status(400)
+      .json({ message: "Please provide required details!" });
+  }
 
   // guard clause to keep unique email id in the usersDB.json
   const foundIndex = usersData.findIndex((user) => user.email === email);
@@ -43,20 +49,30 @@ router.post("/register", async (req, res, next) => {
 
 // as user is writing its credentials inside the form in client; data will be sent from the client to the server hence post request is used instead of get
 router.post("/login", async (req, res, next) => {
-  const { email, password } = req.body;
-  // to check whether the user is valid or not
-  const userData = usersData.find((user) => user.email === email);
-  if (!userData || userData.password !== password) {
-    return res.status(400).json({ message: "Invalid Credentials" });
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res
+        .status(400)
+        .json({ message: "Please provide required Details!" });
+    }
+    // to check whether the user is valid or not
+    const userData = usersData.find((user) => user.email === email);
+    // guard clause
+    if (!userData || userData.password !== password) {
+      return res.status(400).json({ message: "Invalid Credentials" });
+    }
+    // cookie based login
+    res.cookie("uid", userData.id, {
+      // to avoid any attack by using javascript from the cross-origin to take the cookie using document.cookie() on the browser
+      httpOnly: true,
+      // cookie will auto-expire after 1 week
+      maxAge: 60 * 60 * 1000 * 24 * 7,
+    });
+    res.json({ message: "Logged In" });
+  } catch (err) {
+    next(err);
   }
-  // cookie based login
-  res.cookie("uid", userData.id, {
-    // to avoid any attack by using javascript from the cross-origin to take the cookie using document.cookie() on the browser
-    httpOnly: true,
-    // cookie will auto-expire after 1 week
-    maxAge: 60 * 60 * 1000 * 24 * 7,
-  });
-  res.json({ message: "Logged In" });
 });
 
 export default router;

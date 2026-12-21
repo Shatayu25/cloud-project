@@ -4,14 +4,18 @@ import { rm, writeFile } from "fs/promises";
 import path from "path";
 import directoriesData from "../directoriesDB.json" with { type: "json" };
 import filesData from "../filesDB.json" with { type: "json" };
+import usersData from "../usersDB.json" with { type: "json" };
 
 const router = express.Router();
 
 //*****READ operation*****//
 router.get("/:id", (req, res) => {
   const { id } = req.params;
-  const fileData = filesData.find((file) => file.id === id);
-
+  const userId = req.cookies.uid;
+  const fileData = filesData.find(
+    (file) => file.id === id && file.userId === userId,
+  );
+  // guard clause
   if (!fileData) {
     return res.status(404).json({ message: "File Not Found!" });
   }
@@ -35,7 +39,18 @@ router.get("/:id", (req, res) => {
 
 //*****CREATE operation*****//
 router.post("/:parentDirId?", (req, res, next) => {
-  const parentDirId = req.params.parentDirId || directoriesData[0].id;
+  const { parentDirId } = req.params;
+  const userId = req.cookies.uid;
+  const user = usersData.find((user) => user.id === userId);
+  // guard clause
+  if (!user) {
+    return res.status(404).json({ message: "User does not exist!" });
+  }
+  const targetId = parentDirId ? parentDirId : user.rootDirId;
+  // guard clause
+  if (!req.headers.filename) {
+    return res.status(400).json({ message: "Please provide a filename" });
+  }
   const filename = req.headers.filename;
   // to give random id to the created file
   const id = crypto.randomUUID();
@@ -43,6 +58,14 @@ router.post("/:parentDirId?", (req, res, next) => {
   const extension = path.extname(filename);
   const fullFileName = `${id}${extension}`;
   try {
+    // to add the file id inside the files array of its parent directory
+    const parentDirData = directoriesData.find(
+      (directory) => directory.id === targetId && directory.userId === userId,
+    );
+    // guard clause
+    if (!parentDirData) {
+      return res.status(404).json({ message: "Operation not allowed!" });
+    }
     const writeStream = createWriteStream(path.join("./storage", fullFileName));
     req.pipe(writeStream);
     writeStream.on("finish", async () => {
@@ -50,12 +73,9 @@ router.post("/:parentDirId?", (req, res, next) => {
         id,
         name: filename,
         extension,
-        parentDirId,
+        userId,
+        parentDirId: targetId,
       });
-      // to add the file id inside the files array of its parent directory
-      const parentDirData = directoriesData.find(
-        (directory) => directory.id === parentDirId,
-      );
       parentDirData.files.push(id);
       await writeFile("./directoriesDB.json", JSON.stringify(directoriesData));
       await writeFile("./filesDB.json", JSON.stringify(filesData));
@@ -70,11 +90,17 @@ router.post("/:parentDirId?", (req, res, next) => {
 //*****UPDATE operation*****//
 router.patch("/:id", async (req, res, next) => {
   const { id } = req.params;
-  const fileData = filesData.find((file) => file.id === id);
+  const userId = req.cookies.uid;
+  const fileData = filesData.find(
+    (file) => file.id === id && file.userId === userId,
+  );
   if (!fileData) {
     return res.status(404).json({ message: "File not found!" });
   }
   try {
+    if (!req.body.newFilename) {
+      return res.status(400).json({ message: "Please rename the file" });
+    }
     fileData.name = req.body.newFilename;
     await writeFile(`./filesDB.json`, JSON.stringify(filesData));
     return res.status(200).json({ message: "File renamed Successfully!" });
@@ -86,22 +112,32 @@ router.patch("/:id", async (req, res, next) => {
 //*****DELETE operation*****//
 router.delete("/:id", async (req, res, next) => {
   const { id } = req.params;
-  const fileIndex = filesData.findIndex((file) => file.id === id);
+  const userId = req.cookies.uid;
+  const fileIndex = filesData.findIndex(
+    (file) => file.id === id && file.userId === userId,
+  );
+  // guard clause
   if (fileIndex === -1) {
     return res.status(404).json({ message: "File Not Found!" });
   }
   const fileData = filesData[fileIndex];
   try {
     // to remove the file from the storage folder(on the disk)
-    await rm(path.join("./storage", `${id}${fileData.extension}`));
+    await rm(path.join("./storage", `${id}${fileData.extension}`), {
+      force: true,
+    });
     // to remove the file data from the filesDB.json
     filesData.splice(fileIndex, 1);
-    await writeFile("./filesDB.json", JSON.stringify(filesData));
     // to remove the file from the directoriesDB.json
     const parentDirData = directoriesData.find(
       (directoryData) => directoryData.id === fileData.parentDirId,
     );
+    // guard clause
+    if (!parentDirData) {
+      return res.status(400).json({ message: "Operation Not Allowed!" });
+    }
     parentDirData.files = parentDirData.files.filter((fileId) => fileId !== id);
+    await writeFile("./filesDB.json", JSON.stringify(filesData));
     await writeFile(`./directoriesDB.json`, JSON.stringify(directoriesData));
     return res.status(200).json({ message: "File Deleted Successfully!" });
   } catch (err) {

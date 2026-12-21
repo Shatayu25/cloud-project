@@ -28,13 +28,13 @@ router.get("/:id?", async (req, res, next) => {
     if (!directoryData) {
       return res.status(404).json({ message: "Directory Not Found!" });
     }
-    // const files = directoryData.files.map((fileId) =>
-    //   filesData.find((file) => file.id === fileId),
-    // );
+    const files = directoryData.files.map((fileId) =>
+      filesData.find((file) => file.id === fileId),
+    );
     const directories = directoryData.directories.map((dirId) =>
       directoriesData.find((directory) => directory.id === dirId),
     );
-    return res.status(200).json({ ...directoryData, directories });
+    return res.status(200).json({ ...directoryData, directories, files });
   } catch (err) {
     next(err);
   }
@@ -45,8 +45,12 @@ router.post("/:parentDirId?", async (req, res, next) => {
   const { parentDirId } = req.params;
   const userId = req.cookies.uid;
   const { dirname } = req.headers;
+  if (!dirname) {
+    return res.status(400).json({ message: "Please provide a directory name" });
+  }
   const id = crypto.randomUUID();
   const user = usersData.find((user) => user.id === userId);
+  // guard clause
   if (!user) {
     return res.status(404).json({ message: "User does not exist!" });
   }
@@ -55,6 +59,7 @@ router.post("/:parentDirId?", async (req, res, next) => {
     // additional check to prevent a user to add a directory to another user's directory
     (directory) => directory.id === targetId && directory.userId === userId,
   );
+  // guard clause
   if (!parentDirData) {
     return res.status(404).json({ message: "Operation not allowed!" });
   }
@@ -78,15 +83,21 @@ router.post("/:parentDirId?", async (req, res, next) => {
 });
 
 //*****UPDATE operation*****//
-router.patch("/:id?", async (req, res, next) => {
+router.patch("/:id", async (req, res, next) => {
+  const userId = req.cookies.uid;
   const { id } = req.params;
   const directoryData = directoriesData.find(
-    (directory) => directory.id === id,
+    (directory) => directory.id === id && directory.userId === userId,
   );
+  // guard clause
   if (!directoryData) {
     return res.status(404).json({ message: "Directory Not Found!" });
   }
   try {
+    //  guard clause
+    if (!req.body.newDirname) {
+      return res.status(400).json({ message: "Please rename the directory" });
+    }
     directoryData.name = req.body.newDirname;
     await writeFile("./directoriesDB.json", JSON.stringify(directoriesData));
     return res.status(200).json({ message: "Directory renamed successfully!" });
@@ -97,13 +108,15 @@ router.patch("/:id?", async (req, res, next) => {
 
 //*****DELETE operation*****//
 router.delete("/:id", async (req, res, next) => {
+  const userId = req.cookies.uid;
   try {
     const { id } = req.params;
 
-    // guard clause for checking whether the target directory exists or not
+    // guard clause for checking whether the target directory exists or not; also the user's authenticity
     const directoryData = directoriesData.find(
-      (directory) => directory.id === id,
+      (directory) => directory.id === id && directory.userId === userId,
     );
+    // guard clause
     if (!directoryData) {
       return res.status(404).json({ message: "Directory Not Found!" });
     }
@@ -116,18 +129,19 @@ router.delete("/:id", async (req, res, next) => {
     const parentDirData = directoriesData.find(
       (directory) => directory.id === directoryData.parentDirId,
     );
-    const parentDirIndex = parentDirData.directories.findIndex(
-      (directoryId) => directoryId === id,
-    );
-    if (parentDirIndex !== -1) {
-      parentDirData.directories.splice(parentDirIndex, 1);
+    if (parentDirData) {
+      const parentDirIndex = parentDirData.directories.findIndex(
+        (directoryId) => directoryId === id,
+      );
+      if (parentDirIndex !== -1) {
+        parentDirData.directories.splice(parentDirIndex, 1);
+      }
     }
-
     // ---------------recursive directory delete functionality-----------//
     async function recursiveDelete(dirId) {
       // to find the index of the directory to be deleted
       const directoryIndex = directoriesData.findIndex(
-        (directory) => directory.id === dirId,
+        (directory) => directory.id === dirId && directory.userId === userId,
       );
       if (directoryIndex === -1) {
         return;
@@ -138,7 +152,9 @@ router.delete("/:id", async (req, res, next) => {
       directoriesData.splice(directoryIndex, 1);
       //  to delete the files present in the files array of the directoryData
       for (const fileId of directoryData.files) {
-        const fileIndex = filesData.findIndex((file) => file.id === fileId);
+        const fileIndex = filesData.findIndex(
+          (file) => file.id === fileId && file.userId === userId,
+        );
         if (fileIndex !== -1) {
           const fileData = filesData[fileIndex];
           // to delete the files from the storage folder

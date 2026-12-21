@@ -71,6 +71,7 @@ function DirectoryView() {
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: "include",
         body: JSON.stringify({ newDirname }),
       });
       if (res.ok) {
@@ -107,6 +108,7 @@ function DirectoryView() {
     // true makes the xhr request to async
     xhr.open("POST", `${BASE_URL}/file/${dirId || ""}`, true);
     xhr.setRequestHeader("filename", file.name);
+    xhr.withCredentials = true;
     // loads when server sends the response after a file is completely uploaded
     xhr.addEventListener("load", () => {
       console.log(xhr.response);
@@ -136,6 +138,7 @@ function DirectoryView() {
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: "include",
         // new file name will be sent through body of request
         body: JSON.stringify({ newFilename }),
       });
@@ -153,6 +156,7 @@ function DirectoryView() {
     try {
       const res = await fetch(`${BASE_URL}/file/${fileId}`, {
         method: "DELETE",
+        credentials: "include",
       });
       if (res.ok) {
         getDirectoryItems();
