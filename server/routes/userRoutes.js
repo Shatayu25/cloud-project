@@ -3,6 +3,7 @@ import { writeFile } from "node:fs/promises";
 import checkAuth from "../middlewares/auth.js";
 import directoriesData from "../directoriesDB.json" with { type: "json" };
 import usersData from "../usersDB.json" with { type: "json" };
+import { Db } from "mongodb";
 
 const router = express.Router();
 
@@ -16,40 +17,39 @@ router.get("/", checkAuth, (req, res) => {
 
 router.post("/register", async (req, res, next) => {
   const { name, email, password } = req.body;
+  const db = req.db;
   // guard clause
   if (!name || !email || !password) {
     return res
       .status(400)
       .json({ message: "Please provide required details!" });
   }
-
   // guard clause to keep unique email id in the usersDB.json
-  const foundIndex = usersData.findIndex((user) => user.email === email);
-  if (foundIndex !== -1) {
+  const user = await db.collection("users").findOne({ email });
+  if (user) {
     return res.status(409).json({ message: "User already exists!" });
   }
-  const userId = crypto.randomUUID();
-  const dirId = crypto.randomUUID();
-  // root directory referring to individual user
-  directoriesData.push({
-    id: dirId,
-    name: `root-${email}`,
-    userId,
-    parentDirId: null,
-    files: [],
-    directories: [],
-  });
-  // user directory
-  usersData.push({
-    id: userId,
-    name,
-    email,
-    password,
-    rootDirId: dirId,
-  });
   try {
-    await writeFile("./directoriesDB.json", JSON.stringify(directoriesData));
-    await writeFile("./usersDB.json", JSON.stringify(usersData));
+    // root directory referring to individual user; returns object with acknowledged true and the insertedId
+    const dirCollection = db.collection("directories");
+    const userRootDir = await dirCollection.insertOne({
+      name: `root-${email}`,
+      parentDirId: null,
+      files: [],
+      directories: [],
+    });
+    const rootDirId = userRootDir.insertedId;
+
+    // user directory
+    const createdUser = await db.collection("users").insertOne({
+      name,
+      email,
+      password,
+      rootDirId,
+    });
+    const userId = createdUser.insertedId;
+    // to add the usedId to the directories collection
+    await dirCollection.updateOne({ _id: rootDirId }, { $set: { userId } });
     return res.status(201).json({ message: "User registered successfully!" });
   } catch (err) {
     next(err);
@@ -58,6 +58,7 @@ router.post("/register", async (req, res, next) => {
 
 // as user is writing its credentials inside the form in client; data will be sent from the client to the server hence post request is used instead of get
 router.post("/login", async (req, res, next) => {
+  const db = req.db;
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -66,13 +67,14 @@ router.post("/login", async (req, res, next) => {
         .json({ message: "Please provide required Details!" });
     }
     // to check whether the user is valid or not
-    const userData = usersData.find((user) => user.email === email);
+    const userData = await db.collection("users").findOne({ email, password });
     // guard clause
-    if (!userData || userData.password !== password) {
+    if (!userData) {
       return res.status(400).json({ message: "Invalid Credentials" });
     }
     // cookie based login
-    res.cookie("uid", userData.id, {
+    // it is a buffer; hence toString() is used
+    res.cookie("uid", userData._id.toString(), {
       // to avoid any attack by using javascript from the cross-origin to take the cookie using document.cookie() on the browser
       httpOnly: true,
       // cookie will auto-expire after 1 week

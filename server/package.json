@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "main": "app.js",
   "scripts": {
-    "dev": "node --watch app.js"
+    "dev": "node --watch app.js",
+    "debug": "node --inspect --watch app.js"
   },
   "author": "Shatayu Deshpande",
   "license": "ISC",

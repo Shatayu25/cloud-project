@@ -1,12 +1,16 @@
-import usersData from "../usersDB.json" with { type: "json" };
+import { ObjectId } from "mongodb";
 
-function checkAuth(req, res, next) {
+async function checkAuth(req, res, next) {
+  const db = req.db;
   const uid = req.cookies.uid;
-  // guard clause to check whether the user is logged in or not and also is the uid correct or not
-  const user = usersData.find((user) => user.id === uid);
-  if (!uid || !user) {
+  if (!uid) {
     return res.status(400).json({ message: "Please login!" });
   }
+  const user = await db.collection("users").findOne({ _id: new ObjectId(uid) });
+  if (!user) {
+    return res.status(400).json({ message: "Please login!" });
+  }
+  req.user = user;
   next();
 }
 

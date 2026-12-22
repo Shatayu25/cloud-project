@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BASE_URL } from "../constants.js";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 function Login() {
   const navigate = useNavigate();
@@ -84,6 +84,15 @@ function Login() {
           </p>
         )}
       </form>
+      <div className="flex justify-center mt-1">
+        New to the website?&nbsp;
+        <Link
+          to="/user/register"
+          className="text-blue-700 underline hover:text-blue-800"
+        >
+          Register
+        </Link>
+      </div>
     </div>
   );
 }
