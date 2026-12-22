@@ -4,37 +4,39 @@ import directoriesData from "../directoriesDB.json" with { type: "json" };
 import filesData from "../filesDB.json" with { type: "json" };
 import usersData from "../usersDB.json" with { type: "json" };
 import path from "node:path";
+import { ObjectId } from "mongodb";
 
 const router = express.Router();
 
 //*****READ operation*****//
 router.get("/:id?", async (req, res, next) => {
   const { id } = req.params;
-  const userId = req.cookies.uid;
+  const user = req.user;
+  const db = req.db;
   try {
-    // guard clause to check whether the user exists or not
-    const user = usersData.find((user) => user.id === userId);
-    if (!user) {
-      return res.status(404).json({ message: "User does not exist" });
-    }
     //  to show the desired directory to user
     const targetId = id ? id : user.rootDirId;
-    const directoryData = directoriesData.find(
-      (directoryData) =>
-        // also to check that the directory data belongs to the logged in user or not
-        directoryData.id === targetId && directoryData.userId === userId,
-    );
+    const dirCollection = db.collection("directories");
+    const directoryData = await dirCollection.findOne({
+      _id: new ObjectId(targetId),
+      userId: user._id,
+    });
     // guard clause to check the existence of the directory
     if (!directoryData) {
       return res.status(404).json({ message: "Directory Not Found!" });
     }
-    const files = directoryData.files.map((fileId) =>
-      filesData.find((file) => file.id === fileId),
-    );
-    const directories = directoryData.directories.map((dirId) =>
-      directoriesData.find((directory) => directory.id === dirId),
-    );
-    return res.status(200).json({ ...directoryData, directories, files });
+    const files = [];
+    const directories = await dirCollection
+      .find({
+        parentDirId: new ObjectId(targetId),
+      })
+      // after toArray() the db call will be made
+      .toArray();
+    return res.status(200).json({
+      ...directoryData,
+      directories: directories.map((dir) => ({ ...dir, id: dir._id })),
+      files,
+    });
   } catch (err) {
     next(err);
   }
@@ -43,63 +45,55 @@ router.get("/:id?", async (req, res, next) => {
 //*****CREATE operation*****//
 router.post("/:parentDirId?", async (req, res, next) => {
   const { parentDirId } = req.params;
-  const userId = req.cookies.uid;
+  const db = req.db;
+  const user = req.user;
   const { dirname } = req.headers;
   if (!dirname) {
     return res.status(400).json({ message: "Please provide a directory name" });
   }
-  const id = crypto.randomUUID();
-  const user = usersData.find((user) => user.id === userId);
-  // guard clause
-  if (!user) {
-    return res.status(404).json({ message: "User does not exist!" });
-  }
   const targetId = parentDirId ? parentDirId : user.rootDirId;
-  const parentDirData = directoriesData.find(
-    // additional check to prevent a user to add a directory to another user's directory
-    (directory) => directory.id === targetId && directory.userId === userId,
-  );
-  // guard clause
-  if (!parentDirData) {
-    return res.status(404).json({ message: "Operation not allowed!" });
-  }
-  parentDirData.directories.push(id);
-  // to push the details of the newly created directory in the directoriesDB.json
-  directoriesData.push({
-    id,
-    name: dirname,
-    parentDirId: targetId,
-    userId,
-    files: [],
-    directories: [],
-  });
   try {
-    await writeFile(`./directoriesDB.json`, JSON.stringify(directoriesData));
-    return res.status(200).json({ message: "Directory created successfully!" });
+    const dirCollection = db.collection("directories");
+    const parentDirData = await dirCollection.findOne({
+      _id: new ObjectId(targetId),
+      userId: user._id,
+    });
+    // guard clause
+    if (!parentDirData) {
+      return res.status(404).json({ message: "Operation not allowed!" });
+    }
+    // to insert the details of the newly created directory in the directories collection
+    await dirCollection.insertOne({
+      name: dirname,
+      // as targetId coming from params can be a string
+      parentDirId: parentDirData._id,
+      userId: user._id,
+    });
+    return res.status(201).json({ message: "Directory created successfully!" });
   } catch (err) {
-    // to show the error message in the console tab of devtools.
     next(err);
   }
 });
 
 //*****UPDATE operation*****//
 router.patch("/:id", async (req, res, next) => {
-  const userId = req.cookies.uid;
+  const db = req.db;
+  const user = req.user;
   const { id } = req.params;
-  const directoryData = directoriesData.find(
-    (directory) => directory.id === id && directory.userId === userId,
-  );
-  // guard clause
-  if (!directoryData) {
-    return res.status(404).json({ message: "Directory Not Found!" });
-  }
   try {
     //  guard clause
     if (!req.body.newDirname) {
       return res.status(400).json({ message: "Please rename the directory" });
     }
-    directoryData.name = req.body.newDirname;
-    await writeFile("./directoriesDB.json", JSON.stringify(directoriesData));
+    const updatedDir = await db.collection("directories").updateOne(
+      // to verify the userId is correct or not
+      { _id: new ObjectId(id), userId: user._id },
+      { $set: { name: req.body.newDirname } },
+    );
+    // guard clause
+    if (updatedDir.matchedCount === 0) {
+      return res.status(404).json({ message: "Directory not found!" });
+    }
     return res.status(200).json({ message: "Directory renamed successfully!" });
   } catch (err) {
     next(err);

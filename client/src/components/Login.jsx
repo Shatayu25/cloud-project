@@ -4,8 +4,8 @@ import { Link, useNavigate } from "react-router";
 
 function Login() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("sd@gmail.com");
-  const [password, setPassword] = useState("abcd");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [status, setStatus] = useState({ type: "", text: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
