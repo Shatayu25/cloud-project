@@ -4,7 +4,7 @@ import directoriesData from "../directoriesDB.json" with { type: "json" };
 import filesData from "../filesDB.json" with { type: "json" };
 import usersData from "../usersDB.json" with { type: "json" };
 import path from "node:path";
-import { ObjectId } from "mongodb";
+import { Db, ObjectId } from "mongodb";
 
 const router = express.Router();
 
@@ -102,74 +102,69 @@ router.patch("/:id", async (req, res, next) => {
 
 //*****DELETE operation*****//
 router.delete("/:id", async (req, res, next) => {
-  const userId = req.cookies.uid;
+  const { id } = req.params;
+  const db = req.db;
+  const user = req.user;
   try {
-    const { id } = req.params;
-
     // guard clause for checking whether the target directory exists or not; also the user's authenticity
-    const directoryData = directoriesData.find(
-      (directory) => directory.id === id && directory.userId === userId,
-    );
+    const directoryData = await db
+      .collection("directories")
+      .findOne({ _id: new ObjectId(id), userId: user._id });
     // guard clause
     if (!directoryData) {
       return res.status(404).json({ message: "Directory Not Found!" });
     }
     // Edge-case: - To avoid deletion of root directory
     if (directoryData.parentDirId === null) {
-      return res.status(400).json({ message: "Not Allowed!" });
-    }
-
-    // to delete the reference of the directory in the directories array of its parent directory
-    const parentDirData = directoriesData.find(
-      (directory) => directory.id === directoryData.parentDirId,
-    );
-    if (parentDirData) {
-      const parentDirIndex = parentDirData.directories.findIndex(
-        (directoryId) => directoryId === id,
-      );
-      if (parentDirIndex !== -1) {
-        parentDirData.directories.splice(parentDirIndex, 1);
-      }
+      return res.status(400).json({ message: "Operation Not Allowed!" });
     }
     // ---------------recursive directory delete functionality-----------//
     async function recursiveDelete(dirId) {
-      // to find the index of the directory to be deleted
-      const directoryIndex = directoriesData.findIndex(
-        (directory) => directory.id === dirId && directory.userId === userId,
-      );
-      if (directoryIndex === -1) {
-        return;
-      }
-      const directoryData = directoriesData[directoryIndex];
-      // to delete the directory from directoriesDB.json file
-      // Edge-case: - need to keep it here to properly delete the parentDir and childDir based on their respective indexes
-      directoriesData.splice(directoryIndex, 1);
-      //  to delete the files present in the files array of the directoryData
-      for (const fileId of directoryData.files) {
-        const fileIndex = filesData.findIndex(
-          (file) => file.id === fileId && file.userId === userId,
+      const filesCollection = db.collection("files");
+      const filesData = await filesCollection
+        .find({
+          parentDirId: new ObjectId(dirId),
+          userId: user._id,
+        })
+        .toArray();
+      // to delete the files from the storage folder
+      for (const fileData of filesData) {
+        await rm(
+          path.join(
+            import.meta.dirname,
+            "..",
+            "storage",
+            `${fileData._id}${fileData.extension}`,
+          ),
+          { force: true },
         );
-        if (fileIndex !== -1) {
-          const fileData = filesData[fileIndex];
-          // to delete the files from the storage folder
-          await rm(
-            path.join("./storage", `${fileData.id}${fileData.extension}`),
-            // will avoid crashing of server if the file is missing from storage folder
-            { force: true },
-          );
-          // to delete the files from the filesDB.json file
-          filesData.splice(fileIndex, 1);
-        }
       }
-      for (const directoryId of directoryData.directories) {
-        // to delete recursively the files inside the files array and directories array of the directory inside the outer directory
-        await recursiveDelete(directoryId);
+      //  to delete the files whose parentDirId is the dirId
+      await filesCollection.deleteMany({
+        parentDirId: new ObjectId(dirId),
+        userId: user._id,
+      });
+      //  to find the child directories of the parent directory
+      const childDirectories = await db
+        .collection("directories")
+        .find({ parentDirId: new ObjectId(dirId), userId: user._id })
+        .toArray();
+      const childIds = childDirectories.map(
+        (childDirectory) => childDirectory._id,
+      );
+      for (const childId of childIds) {
+        await recursiveDelete(childId);
       }
+      /////////////*********///////////// */
+      //makes the deletion work bottom-up: the deepest subfolders and files get removed first, and the initial target directory is deleted last
+      /////////////*********///////////// */
+      // to delete the directory from directories collection
+      await db
+        .collection("directories")
+        .deleteOne({ _id: new ObjectId(dirId), userId: user._id });
     }
     // initial call to the recursive function
     await recursiveDelete(id);
-    await writeFile("./filesDB.json", JSON.stringify(filesData));
-    await writeFile("./directoriesDB.json", JSON.stringify(directoriesData));
     res.json({ message: "Delete successful!" });
   } catch (err) {
     next(err);
