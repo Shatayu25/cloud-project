@@ -101,67 +101,86 @@ router.patch("/:id", async (req, res, next) => {
 });
 
 //*****DELETE operation*****//
+// router.delete("/:id", async (req, res, next) => {
+//   const { id } = req.params;
+//   const db = req.db;
+//   const user = req.user;
+//   try {
+//     // guard clause for checking whether the target directory exists or not; also the user's authenticity
+//     const directoryData = await db
+//       .collection("directories")
+//       .findOne({ _id: new ObjectId(id), userId: user._id });
+//     // guard clause
+//     if (!directoryData) {
+//       return res.status(404).json({ message: "Directory Not Found!" });
+//     }
+//     // Edge-case: - To avoid deletion of root directory
+//     if (directoryData.parentDirId === null) {
+//       return res.status(400).json({ message: "Operation Not Allowed!" });
+//     }
+//     // ---------------recursive directory delete functionality (BRUTE FORCE APPROACH)-----------//
+//     async function recursiveDelete(dirId) {
+//       const filesCollection = db.collection("files");
+//       const filesData = await filesCollection
+//         .find({
+//           parentDirId: new ObjectId(dirId),
+//           userId: user._id,
+//         })
+//         .toArray();
+//       // to delete the files from the storage folder
+//       for (const fileData of filesData) {
+//         await rm(
+//           path.join(
+//             import.meta.dirname,
+//             "..",
+//             "storage",
+//             `${fileData._id}${fileData.extension}`,
+//           ),
+//           { force: true },
+//         );
+//       }
+//       //  to delete the files whose parentDirId is the dirId
+//       await filesCollection.deleteMany({
+//         parentDirId: new ObjectId(dirId),
+//         userId: user._id,
+//       });
+//       //  to find the child directories of the parent directory
+//       const childDirectories = await db
+//         .collection("directories")
+//         .find({ parentDirId: new ObjectId(dirId), userId: user._id })
+//         .toArray();
+//       const childIds = childDirectories.map(
+//         (childDirectory) => childDirectory._id,
+//       );
+//       for (const childId of childIds) {
+//         await recursiveDelete(childId);
+//       }
+//       /////////////*********///////////// */
+//       //makes the deletion work bottom-up: the deepest subfolders and files get removed first, and the initial target directory is deleted last
+//       /////////////*********///////////// */
+//       // to delete the directory from directories collection
+//       await db
+//         .collection("directories")
+//         .deleteOne({ _id: new ObjectId(dirId), userId: user._id });
+//     }
+//     // initial call to the recursive function
+//     await recursiveDelete(id);
+//     res.json({ message: "Delete successful!" });
+//   } catch (err) {
+//     next(err);
+//   }
+// });
+
+//*****DELETE operation*****//
 router.delete("/:id", async (req, res, next) => {
   const { id } = req.params;
   const db = req.db;
   const user = req.user;
   try {
-    // guard clause for checking whether the target directory exists or not; also the user's authenticity
-    const directoryData = await db
-      .collection("directories")
-      .findOne({ _id: new ObjectId(id), userId: user._id });
-    // guard clause
-    if (!directoryData) {
-      return res.status(404).json({ message: "Directory Not Found!" });
-    }
-    // Edge-case: - To avoid deletion of root directory
-    if (directoryData.parentDirId === null) {
-      return res.status(400).json({ message: "Operation Not Allowed!" });
-    }
-    // ---------------recursive directory delete functionality-----------//
+    
+    // ---------------recursive directory delete functionality (OPTIMIZED APPROACH)-----------//
     async function recursiveDelete(dirId) {
-      const filesCollection = db.collection("files");
-      const filesData = await filesCollection
-        .find({
-          parentDirId: new ObjectId(dirId),
-          userId: user._id,
-        })
-        .toArray();
-      // to delete the files from the storage folder
-      for (const fileData of filesData) {
-        await rm(
-          path.join(
-            import.meta.dirname,
-            "..",
-            "storage",
-            `${fileData._id}${fileData.extension}`,
-          ),
-          { force: true },
-        );
-      }
-      //  to delete the files whose parentDirId is the dirId
-      await filesCollection.deleteMany({
-        parentDirId: new ObjectId(dirId),
-        userId: user._id,
-      });
-      //  to find the child directories of the parent directory
-      const childDirectories = await db
-        .collection("directories")
-        .find({ parentDirId: new ObjectId(dirId), userId: user._id })
-        .toArray();
-      const childIds = childDirectories.map(
-        (childDirectory) => childDirectory._id,
-      );
-      for (const childId of childIds) {
-        await recursiveDelete(childId);
-      }
-      /////////////*********///////////// */
-      //makes the deletion work bottom-up: the deepest subfolders and files get removed first, and the initial target directory is deleted last
-      /////////////*********///////////// */
-      // to delete the directory from directories collection
-      await db
-        .collection("directories")
-        .deleteOne({ _id: new ObjectId(dirId), userId: user._id });
+      
     }
     // initial call to the recursive function
     await recursiveDelete(id);
