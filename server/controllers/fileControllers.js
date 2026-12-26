@@ -65,7 +65,7 @@ export const createFile = async (req, res, next) => {
       parentDirId: parentDirData._id,
     });
     // to add the file in the storage folder
-    const fileId = newFile.insertedId;
+    const fileId = newFile._id;
     const fullFileName = `${fileId}${extension}`;
     const filePath = path.join("./storage", fullFileName);
     const writeStream = createWriteStream(filePath);
@@ -83,9 +83,9 @@ export const createFile = async (req, res, next) => {
       }
     });
     writeStream.on("finish", () => {
-      return res.status(200).json({ message: "File Uploaded successfully" });
+      return res.status(201).json({ message: "File Uploaded successfully" });
     });
-  } catch (err) {
+  } catch (err) { 
     // error handled by the global error middleware
     next(err);
   }
@@ -94,17 +94,15 @@ export const createFile = async (req, res, next) => {
 export const renameFile = async (req, res, next) => {
   const { id } = req.params;
   const user = req.user;
-  const db = req.db;
   try {
     if (!req.body.newFilename) {
       return res.status(400).json({ message: "Please rename the file" });
     }
-    const updatedFile = await db
-      .collection("files")
-      .updateOne(
-        { _id: new ObjectId(id), userId: user._id },
-        { $set: { name: req.body.newFilename } },
-      );
+    const updatedFile = await File.updateOne(
+      { _id: id, userId: user._id },
+      { name: req.body.newFilename },
+      { runValidators: true },
+    );
     if (updatedFile.matchedCount === 0) {
       return res.status(404).json({ message: "File not found!" });
     }
@@ -117,11 +115,9 @@ export const renameFile = async (req, res, next) => {
 export const deleteFile = async (req, res, next) => {
   const { id } = req.params;
   const user = req.user;
-  const db = req.db;
   try {
-    const filesCollection = db.collection("files");
-    const fileData = await filesCollection.findOne({
-      _id: new ObjectId(id),
+    const fileData = await File.findOne({
+      _id: id,
       userId: user._id,
     });
     // guard clause
@@ -133,8 +129,8 @@ export const deleteFile = async (req, res, next) => {
       force: true,
     });
     // to remove the file data from the files collection
-    await filesCollection.deleteOne({
-      _id: new ObjectId(id),
+    await File.deleteOne({
+      _id: id,
       userId: user._id,
     });
     return res.status(200).json({ message: "File Deleted Successfully!" });
