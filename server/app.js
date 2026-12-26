@@ -6,6 +6,7 @@ import fileRoutes from "./routes/fileRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import checkAuth from "./middlewares/auth.js";
 import { connectDB } from "./config/db.js";
+import mongoose from "./config/mongoose.js";
 
 try {
   // to connect the app with the database
