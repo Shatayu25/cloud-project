@@ -12,7 +12,7 @@ const userSchema = new Schema(
       required: true,
     },
     password: {
-      type: string,
+      type: String,
       minLength: 4,
       required: true,
     },

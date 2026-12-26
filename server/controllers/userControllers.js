@@ -1,3 +1,7 @@
+import User from "../models/userModel.js";
+import Directory from "../models/directoryModel.js";
+import { Types } from "mongoose";
+
 export const getUser = (req, res) => {
   res.status(200).json({
     name: req.user.name,
@@ -7,7 +11,9 @@ export const getUser = (req, res) => {
 
 export const register = async (req, res, next) => {
   const { name, email, password } = req.body;
-  const db = req.db;
+  // to generate the id's upfront to solve the circular directory issue 
+  const userId = new Types.ObjectId();
+  const rootDirId = new Types.ObjectId();
   // guard clause
   if (!name || !email || !password) {
     return res
@@ -15,29 +21,25 @@ export const register = async (req, res, next) => {
       .json({ message: "Please provide required details!" });
   }
   // guard clause to keep unique email id in the usersDB.json
-  const user = await db.collection("users").findOne({ email });
+  const user = await User.findOne({ email });
   if (user) {
     return res.status(409).json({ message: "User already exists!" });
   }
   try {
-    // root directory referring to individual user; returns object with acknowledged true and the insertedId
-    const dirCollection = db.collection("directories");
-    const userRootDir = await dirCollection.insertOne({
+    // root directory referring to individual user;
+    await Directory.insertOne({
       name: `root-${email}`,
       parentDirId: null,
+      userId,
     });
-    const rootDirId = userRootDir.insertedId;
 
     // user directory
-    const createdUser = await db.collection("users").insertOne({
+    await User.insertOne({
       name,
       email,
       password,
       rootDirId,
     });
-    const userId = createdUser.insertedId;
-    // to add the usedId to the directories collection
-    await dirCollection.updateOne({ _id: rootDirId }, { $set: { userId } });
     return res.status(201).json({ message: "User registered successfully!" });
   } catch (err) {
     next(err);
@@ -45,7 +47,6 @@ export const register = async (req, res, next) => {
 };
 
 export const login = async (req, res, next) => {
-  const db = req.db;
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -54,7 +55,7 @@ export const login = async (req, res, next) => {
         .json({ message: "Please provide required Details!" });
     }
     // to check whether the user is valid or not
-    const userData = await db.collection("users").findOne({ email, password });
+    const userData = await User.findOne({ email, password });
     // guard clause
     if (!userData) {
       return res.status(400).json({ message: "Invalid Credentials" });
