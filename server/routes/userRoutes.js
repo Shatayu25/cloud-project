@@ -1,5 +1,6 @@
 import express from "express";
 import checkAuth from "../middlewares/auth.js";
+import validateMiddleware from "../middlewares/validateIdMiddleware.js";
 import {
   getUser,
   login,
@@ -8,6 +9,9 @@ import {
 } from "../controllers/userControllers.js";
 
 const router = express.Router();
+
+router.param("id", validateMiddleware);
+router.param("parentDirId", validateMiddleware);
 
 // to get the logged in details of the user on the frontend
 router.get("/", checkAuth, getUser);

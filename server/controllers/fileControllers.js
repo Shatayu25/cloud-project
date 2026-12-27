@@ -11,7 +11,7 @@ export const getFileById = async (req, res, next) => {
     const fileData = await File.findOne({
       _id: id,
       userId: user._id,
-    });
+    }).lean();
     // guard clause
     if (!fileData) {
       return res.status(404).json({ message: "File Not Found!" });
@@ -53,7 +53,7 @@ export const createFile = async (req, res, next) => {
     const parentDirData = await Directory.findOne({
       _id: targetId,
       userId: user._id,
-    });
+    }).lean();
     // guard clause
     if (!parentDirData) {
       return res.status(404).json({ message: "Operation not allowed!" });
@@ -85,7 +85,7 @@ export const createFile = async (req, res, next) => {
     writeStream.on("finish", () => {
       return res.status(201).json({ message: "File Uploaded successfully" });
     });
-  } catch (err) { 
+  } catch (err) {
     // error handled by the global error middleware
     next(err);
   }
@@ -119,7 +119,7 @@ export const deleteFile = async (req, res, next) => {
     const fileData = await File.findOne({
       _id: id,
       userId: user._id,
-    });
+    }).lean();
     // guard clause
     if (!fileData) {
       return res.status(404).json({ message: "File not found!" });

@@ -1,5 +1,5 @@
 import express from "express";
-
+import validateMiddleware from "../middlewares/validateIdMiddleware.js";
 import {
   createDirectory,
   deleteDirectory,
@@ -8,6 +8,9 @@ import {
 } from "../controllers/directoryController.js";
 
 const router = express.Router();
+
+router.param("id", validateMiddleware);
+router.param("parentDirId", validateMiddleware);
 
 //*****READ operation*****//
 router.get("/:id?", getDirectoryById);

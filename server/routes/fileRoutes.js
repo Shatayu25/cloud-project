@@ -1,4 +1,5 @@
 import express from "express";
+import validateMiddleware from "../middlewares/validateIdMiddleware.js";
 import {
   createFile,
   deleteFile,
@@ -7,6 +8,9 @@ import {
 } from "../controllers/fileControllers.js";
 
 const router = express.Router();
+
+router.param("id", validateMiddleware);
+router.param("parentDirId", validateMiddleware);
 
 //*****READ operation*****//
 router.get("/:id", getFileById);

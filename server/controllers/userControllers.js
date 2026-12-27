@@ -21,7 +21,7 @@ export const register = async (req, res, next) => {
       .json({ message: "Please provide required details!" });
   }
   // guard clause to keep unique email id in the usersDB.json
-  const user = await User.findOne({ email });
+  const user = await User.findOne({ email }).lean();
   if (user) {
     return res.status(409).json({ message: "User already exists!" });
   }
@@ -57,7 +57,7 @@ export const login = async (req, res, next) => {
         .json({ message: "Please provide required Details!" });
     }
     // to check whether the user is valid or not
-    const userData = await User.findOne({ email, password });
+    const userData = await User.findOne({ email, password }).lean();
     // guard clause
     if (!userData) {
       return res.status(400).json({ message: "Invalid Credentials" });
