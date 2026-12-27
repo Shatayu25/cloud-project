@@ -11,7 +11,7 @@ export const getUser = (req, res) => {
 
 export const register = async (req, res, next) => {
   const { name, email, password } = req.body;
-  // to generate the id's upfront to solve the circular directory issue 
+  // to generate the id's upfront to solve the circular directory issue
   const userId = new Types.ObjectId();
   const rootDirId = new Types.ObjectId();
   // guard clause
@@ -28,6 +28,7 @@ export const register = async (req, res, next) => {
   try {
     // root directory referring to individual user;
     await Directory.insertOne({
+      _id: rootDirId,
       name: `root-${email}`,
       parentDirId: null,
       userId,
@@ -35,6 +36,7 @@ export const register = async (req, res, next) => {
 
     // user directory
     await User.insertOne({
+      _id: userId,
       name,
       email,
       password,

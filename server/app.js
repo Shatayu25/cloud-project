@@ -6,11 +6,10 @@ import fileRoutes from "./routes/fileRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import checkAuth from "./middlewares/auth.js";
 import { connectDB } from "./config/db.js";
-import mongoose from "./config/mongoose.js";
 
 try {
   // to connect the app with the database
-  const db = await connectDB();
+  await connectDB();
 
   // app is a function of express
   const app = express();
@@ -30,12 +29,6 @@ try {
       credentials: true,
     }),
   );
-
-  // Middleware to provide the db to all the routes
-  app.use((req, res, next) => {
-    req.db = db;
-    next();
-  });
 
   // organizing routes using express.router(); [middlewares for handling routes]
   // checkAuth is a middleware added to check whether is user is valid or not

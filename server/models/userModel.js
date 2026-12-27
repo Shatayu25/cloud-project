@@ -10,6 +10,7 @@ const userSchema = new Schema(
       type: String,
       pattern: "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+.[a-zA-Z]{2,}$",
       required: true,
+      unique: true,
     },
     password: {
       type: String,

@@ -2,6 +2,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import Directory from "../models/directoryModel.js";
 import File from "../models/fileModel.js";
+import { isValidObjectId } from "mongoose";
 
 export const getDirectoryById = async (req, res, next) => {
   const { id } = req.params;
@@ -165,13 +166,64 @@ export const renameDirectory = async (req, res, next) => {
 
 export const deleteDirectory = async (req, res, next) => {
   const { id } = req.params;
-  const db = req.db;
   const user = req.user;
+  // guard clause
+  if (!isValidObjectId(id)) {
+    return res.status(400).json({ message: "Operation not allowed!" });
+  }
   try {
-    // ---------------recursive directory delete functionality (OPTIMIZED APPROACH)-----------//
-    async function recursiveDelete(dirId) {}
-    // initial call to the recursive function
-    await recursiveDelete(id);
+    // --------recursive directory delete functionality (OPTIMIZED APPROACH)---------//
+    const directoryData = await Directory.findOne({
+      _id: id,
+      userId: user._id,
+    });
+    // guard clause
+    if (!directoryData) {
+      return res.status(404).json({ message: "Directory not found!" });
+    }
+    // guard clause
+    if (directoryData.parentDirId === null) {
+      return res.status(400).json({ message: "Operation not allowed" });
+    }
+    const allDirIds = [directoryData._id];
+    let currentLevelIds = [directoryData._id];
+    while (currentLevelIds.length > 0) {
+      const childDir = await Directory.find({
+        // $in operator is used to find the required ids at once in bulk
+        parentDirId: { $in: currentLevelIds },
+        userId: user._id,
+      })
+        .select("_id")
+        .lean();
+      // updating the currentLevelIds array
+      currentLevelIds = childDir.map((dir) => dir._id);
+      allDirIds.push(...currentLevelIds);
+    }
+    const filesData = await File.find({
+      parentDirId: { $in: allDirIds },
+      userId: user._id,
+    })
+      // as select takes only one argument, writing below way is preferred
+      .select("_id extension")
+      .lean();
+    // to delete the files from the storage folder
+    for (const fileData of filesData) {
+      const filePath = path.join(
+        "./storage",
+        `${fileData._id}${fileData.extension}`,
+      );
+      await rm(filePath, { force: true });
+    }
+    // to delete the files from the files collection
+    await File.deleteMany({
+      parentDirId: { $in: allDirIds },
+      userId: user._id,
+    });
+    // to delete the directories from the directories collection
+    await Directory.deleteMany({
+      _id: { $in: allDirIds },
+      userId: user._id,
+    });
     res.json({ message: "Delete successful!" });
   } catch (err) {
     next(err);
