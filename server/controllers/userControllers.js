@@ -1,6 +1,9 @@
 import User from "../models/userModel.js";
 import Directory from "../models/directoryModel.js";
 import { Types } from "mongoose";
+import crypto from "node:crypto";
+
+export const secretKey = "my_secret_key$#";
 
 export const getUser = (req, res) => {
   res.status(200).json({
@@ -62,16 +65,36 @@ export const login = async (req, res, next) => {
     if (!userData) {
       return res.status(400).json({ message: "Invalid Credentials" });
     }
+
     // cookie based login
     // it is a buffer; hence toString() is used
-    const cookiePayload = {
+    const cookiePayload = JSON.stringify({
       id: userData._id.toString(),
       expiry: Math.round(Date.now() / 1000 + 40),
-    };
+    });
+
+    // to sign the cookie, a signature is created
+    // const hmac = crypto
+    //   .createHmac("sha256", secretKey)
+    //   .update(cookiePayload)
+    //   .digest("base64url");
+    // Above is more preferred than below way, as it applies secretKey ina better way than our below approach
+    const hmac = crypto
+      .createHash("sha256")
+      .update(secretKey)
+      .update(cookiePayload)
+      .update(secretKey)
+      .digest("base64url");
+
+    // will be separated using dot
+    const signedCookiePayload = `${Buffer.from(cookiePayload).toString("base64url")}.${hmac}`;
+
     res.cookie(
-      "uid",
+      "token",
+      signedCookiePayload,
       // to see the expiry time of the cookie in bytes format along the 12 byte uid; additional bytes will be the expiry time
-      Buffer.from(JSON.stringify(cookiePayload)).toString("base64url"),
+      // Buffer.from(JSON.stringify(cookiePayload)).toString("base64url"),
+      // will send along with the secret key, hence user cannot change the cookie from client side
       {
         // to avoid any attack by using javascript from the cross-origin to take the cookie using document.cookie() on the browser
         httpOnly: true,
@@ -86,7 +109,7 @@ export const login = async (req, res, next) => {
 };
 
 export const logout = (req, res) => {
-  res.cookie("uid", "", {
+  res.cookie("token", "", {
     maxAge: 0,
   });
   // is it recommended to sent no content response and empty body as response
