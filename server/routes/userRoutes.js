@@ -1,5 +1,5 @@
 import express from "express";
-import checkAuth from "../middlewares/auth.js";
+import checkAuth from "../middlewares/authMiddleware.js";
 import validateMiddleware from "../middlewares/validateIdMiddleware.js";
 import {
   getUser,

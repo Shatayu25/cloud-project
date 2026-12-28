@@ -64,12 +64,21 @@ export const login = async (req, res, next) => {
     }
     // cookie based login
     // it is a buffer; hence toString() is used
-    res.cookie("uid", userData._id.toString(), {
-      // to avoid any attack by using javascript from the cross-origin to take the cookie using document.cookie() on the browser
-      httpOnly: true,
-      // cookie will auto-expire after 1 week
-      maxAge: 60 * 60 * 1000 * 24 * 7,
-    });
+    const cookiePayload = {
+      id: userData._id.toString(),
+      expiry: Math.round(Date.now() / 1000 + 40),
+    };
+    res.cookie(
+      "uid",
+      // to see the expiry time of the cookie in bytes format along the 12 byte uid; additional bytes will be the expiry time
+      Buffer.from(JSON.stringify(cookiePayload)).toString("base64url"),
+      {
+        // to avoid any attack by using javascript from the cross-origin to take the cookie using document.cookie() on the browser
+        httpOnly: true,
+        // cookie will auto-expire after 1 week
+        maxAge: 60 * 60 * 1000 * 24 * 7,
+      },
+    );
     res.json({ message: "Logged In" });
   } catch (err) {
     next(err);
