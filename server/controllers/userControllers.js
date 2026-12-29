@@ -13,11 +13,6 @@ export const getUser = (req, res) => {
 export const register = async (req, res, next) => {
   const { name, email, password } = req.body;
 
-  const hashedPassword = crypto
-    .createHash("sha256")
-    .update(password)
-    .digest("hex");
-
   // to generate the id's upfront to solve the circular directory issue
   const userId = new Types.ObjectId();
   const rootDirId = new Types.ObjectId();
@@ -32,6 +27,15 @@ export const register = async (req, res, next) => {
   if (user) {
     return res.status(409).json({ message: "User already exists!" });
   }
+  const salt = crypto.randomBytes(16);
+  // sync is not the way preferred way of using pbkdf2 as it ll block the main thread; just for learning purpose and to avoid the callback of pbkdf2; pbkdf2Sync version is used
+  const hashedPassword = crypto.pbkdf2Sync(
+    password,
+    salt,
+    100000,
+    32,
+    "sha256",
+  );
   try {
     // root directory referring to individual user;
     await Directory.insertOne({
@@ -46,11 +50,12 @@ export const register = async (req, res, next) => {
       _id: userId,
       name,
       email,
-      password: hashedPassword,
+      password: `${salt.toString("base64url")}.${hashedPassword.toString("base64url")}`,
       rootDirId,
     });
     return res.status(201).json({ message: "User registered successfully!" });
   } catch (err) {
+    console.log(err);
     next(err);
   }
 };
@@ -61,7 +66,7 @@ export const login = async (req, res, next) => {
     if (!email || !password) {
       return res
         .status(400)
-        .json({ message: "Please provide required Details!" });
+        .json({ error: "Please provide required Details!" });
     }
     // to check whether the user is valid or not
     const userData = await User.findOne({ email }).lean();
@@ -70,14 +75,22 @@ export const login = async (req, res, next) => {
       return res.status(400).json({ error: "Invalid Credentials" });
     }
 
+    const [salt, savedHashedPassword] = userData.password.split(".");
+
     // to check the password of user with the hashed version of the password
     const enteredHashedPassword = crypto
-      .createHash("sha-256")
-      .update(password)
-      .digest("hex");
+      .pbkdf2Sync(
+        password,
+        // while
+        Buffer.from(salt, "base64url"),
+        100000,
+        32,
+        "sha256",
+      )
+      .toString("base64url");
 
     // comparing the hashed version of password coming from db and the password entered by user which is being hashed here above
-    if (userData.password !== enteredHashedPassword) {
+    if (savedHashedPassword !== enteredHashedPassword) {
       return res.status(400).json({ error: "Invalid Credentials" });
     }
 
@@ -88,6 +101,7 @@ export const login = async (req, res, next) => {
       expiry: Math.round(Date.now() / 1000 + 40),
     });
 
+    // cookie needs to be in string format
     res.cookie(
       "token",
       Buffer.from(cookiePayload).toString("base64url"),

@@ -1,10 +1,16 @@
-import { connectDB, client } from "./db.js";
+import mongoose from "mongoose";
+import { connectDB } from "./db.js";
 
-const db = await connectDB();
+await connectDB();
+// to get the client object of the MongoDB
+const client = mongoose.connection.getClient();
+const command = "collMod";
 
 try {
+  // to get the db object of the MongoDB
+  const db = mongoose.connection.db;
   await db.command({
-    collMod: "users",
+    [command]: "users",
     validator: {
       $jsonSchema: {
         required: ["_id", "name", "email", "password", "rootDirId"],
@@ -26,19 +32,22 @@ try {
           rootDirId: {
             bsonType: "objectId",
           },
+          __v: {
+            bsonType: "int",
+          },
         },
+        additionalProperties: false,
       },
-      additionalProperties: false,
     },
     validationAction: "error",
     validationLevel: "strict",
   });
 
   await db.command({
-    collMod: "files",
+    [command]: "files",
     validator: {
       $jsonSchema: {
-        required: ["_id", "name", "email", "password", "rootDirId"],
+        required: ["_id", "name", "extension", "parentDirId", "userId"],
         properties: {
           _id: {
             bsonType: "objectId",
@@ -46,30 +55,31 @@ try {
           name: {
             bsonType: "string",
           },
-          email: {
+          extension: {
             bsonType: "string",
-            pattern: "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+.[a-zA-Z]{2,}$",
           },
-          password: {
-            bsonType: "string",
-            minLength: 4,
-          },
-          rootDirId: {
+          parentDirId: {
             bsonType: "objectId",
           },
+          userId: {
+            bsonType: "objectId",
+          },
+          __v: {
+            bsonType: "int",
+          },
         },
+        additionalProperties: false,
       },
-      additionalProperties: false,
     },
     validationAction: "error",
     validationLevel: "strict",
   });
 
   await db.command({
-    collMod: "directories",
+    [command]: "directories",
     validator: {
       $jsonSchema: {
-        required: ["_id", "name", "email", "password", "rootDirId"],
+        required: ["_id", "name", "parentDirId", "userId"],
         properties: {
           _id: {
             bsonType: "objectId",
@@ -77,20 +87,18 @@ try {
           name: {
             bsonType: "string",
           },
-          email: {
-            bsonType: "string",
-            pattern: "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+.[a-zA-Z]{2,}$",
+          parentDirId: {
+            bsonType: ["objectId", "null"],
           },
-          password: {
-            bsonType: "string",
-            minLength: 4,
-          },
-          rootDirId: {
+          userId: {
             bsonType: "objectId",
           },
+          __v: {
+            bsonType: "int",
+          },
         },
+        additionalProperties: false,
       },
-      additionalProperties: false,
     },
     validationAction: "error",
     validationLevel: "strict",
