@@ -7,6 +7,8 @@ import userRoutes from "./routes/userRoutes.js";
 import checkAuth from "./middlewares/authMiddleware.js";
 import { connectDB } from "./config/db.js";
 
+const secretKey = "my_secret_key$#";
+
 try {
   // to connect the app with the database
   await connectDB();
@@ -16,7 +18,7 @@ try {
   const port = 5000;
 
   // middleware used to parse the cookies coming from client
-  app.use(cookieParser());
+  app.use(cookieParser(secretKey));
 
   // express.json() middleware does the parsing thing on the server side of the json data coming from client side
   app.use(express.json());

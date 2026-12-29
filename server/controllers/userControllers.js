@@ -1,9 +1,7 @@
-import User from "../models/userModel.js";
-import Directory from "../models/directoryModel.js";
 import { Types } from "mongoose";
+import Directory from "../models/directoryModel.js";
+import User from "../models/userModel.js";
 import crypto from "node:crypto";
-
-export const secretKey = "my_secret_key$#";
 
 export const getUser = (req, res) => {
   res.status(200).json({
@@ -14,6 +12,12 @@ export const getUser = (req, res) => {
 
 export const register = async (req, res, next) => {
   const { name, email, password } = req.body;
+
+  const hashedPassword = crypto
+    .createHash("sha256")
+    .update(password)
+    .digest("hex");
+
   // to generate the id's upfront to solve the circular directory issue
   const userId = new Types.ObjectId();
   const rootDirId = new Types.ObjectId();
@@ -42,7 +46,7 @@ export const register = async (req, res, next) => {
       _id: userId,
       name,
       email,
-      password,
+      password: hashedPassword,
       rootDirId,
     });
     return res.status(201).json({ message: "User registered successfully!" });
@@ -60,10 +64,21 @@ export const login = async (req, res, next) => {
         .json({ message: "Please provide required Details!" });
     }
     // to check whether the user is valid or not
-    const userData = await User.findOne({ email, password }).lean();
+    const userData = await User.findOne({ email }).lean();
     // guard clause
     if (!userData) {
-      return res.status(400).json({ message: "Invalid Credentials" });
+      return res.status(400).json({ error: "Invalid Credentials" });
+    }
+
+    // to check the password of user with the hashed version of the password
+    const enteredHashedPassword = crypto
+      .createHash("sha-256")
+      .update(password)
+      .digest("hex");
+
+    // comparing the hashed version of password coming from db and the password entered by user which is being hashed here above
+    if (userData.password !== enteredHashedPassword) {
+      return res.status(400).json({ error: "Invalid Credentials" });
     }
 
     // cookie based login
@@ -73,31 +88,17 @@ export const login = async (req, res, next) => {
       expiry: Math.round(Date.now() / 1000 + 40),
     });
 
-    // to sign the cookie, a signature is created
-    // const hmac = crypto
-    //   .createHmac("sha256", secretKey)
-    //   .update(cookiePayload)
-    //   .digest("base64url");
-    // Above is more preferred than below way, as it applies secretKey ina better way than our below approach
-    const hmac = crypto
-      .createHash("sha256")
-      .update(secretKey)
-      .update(cookiePayload)
-      .update(secretKey)
-      .digest("base64url");
-
-    // will be separated using dot
-    const signedCookiePayload = `${Buffer.from(cookiePayload).toString("base64url")}.${hmac}`;
-
     res.cookie(
       "token",
-      signedCookiePayload,
+      Buffer.from(cookiePayload).toString("base64url"),
       // to see the expiry time of the cookie in bytes format along the 12 byte uid; additional bytes will be the expiry time
       // Buffer.from(JSON.stringify(cookiePayload)).toString("base64url"),
       // will send along with the secret key, hence user cannot change the cookie from client side
       {
         // to avoid any attack by using javascript from the cross-origin to take the cookie using document.cookie() on the browser
         httpOnly: true,
+        // make the cookie signed and then is sent
+        signed: true,
         // cookie will auto-expire after 1 week
         maxAge: 60 * 60 * 1000 * 24 * 7,
       },
